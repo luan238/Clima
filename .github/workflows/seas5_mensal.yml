@@ -1,0 +1,23 @@
+name: SEAS5 mensal
+on:
+  schedule:
+    - cron: "43 13 6 * *"       # dia 6 de cada mes (o SEAS5 sai no dia 5)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  seas5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300          # a fila da CDS pode demorar
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: cd src && python seas5.py
+      - run: bash scripts/publicar.sh seas5 "ECMWF SEAS5 (mensal)" saida/seas5_ultimo.parquet

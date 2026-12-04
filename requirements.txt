@@ -1,0 +1,10 @@
+numpy>=2.0
+pandas>=2.2
+pyarrow>=15
+requests>=2.31
+scipy>=1.11
+h5py>=3.10
+eccodes>=2.37
+eccodeslib>=2.37
+ecmwf-opendata>=0.3.20
+cdsapi>=0.7.4

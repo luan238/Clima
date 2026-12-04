@@ -1,0 +1,52 @@
+name: Historico (carga inicial)
+on:
+  workflow_dispatch:
+    inputs:
+      anos:
+        description: "Anos a gerar (ex.: 2010-2026 ou 2015,2020)"
+        default: "2010-2026"
+permissions:
+  contents: write
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    outputs:
+      anos: ${{ steps.a.outputs.anos }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: a
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          s = "${{ inputs.anos }}".replace(" ", "")
+          anos = []
+          for p in s.split(","):
+              a, _, b = p.partition("-")
+              anos += list(range(int(a), int(b or a) + 1))
+          print("anos=" + json.dumps(anos))
+          PY
+      - run: |
+          gh release view historico >/dev/null 2>&1 || gh release create historico \
+            --title "Historico observado CPTEC (MERGE + SAMeT)" --notes "Um arquivo por ano." --latest=false
+  ano:
+    needs: preparar
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        ano: ${{ fromJson(needs.preparar.outputs.anos) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: cd src && python historico.py ${{ matrix.ano }}
+      - run: gh release upload historico saida/historico_${{ matrix.ano }}.parquet --clobber

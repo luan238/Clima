@@ -1,0 +1,43 @@
+name: Previsao diaria
+on:
+  schedule:
+    - cron: "17 9 * * *"        # 06:17 de Brasilia, depois das rodadas 00Z do ECMWF e da NOAA
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: clima
+  cancel-in-progress: false
+jobs:
+  previsao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Baixa SEAS5 e historico do ano atual
+        run: |
+          mkdir -p saida
+          gh release download seas5 -p seas5_ultimo.parquet -D saida || echo "SEAS5 ainda nao gerado"
+          for a in $(date -u -d '20 days ago' +%Y) $(date -u -d yesterday +%Y); do
+            gh release download historico -p "historico_$a.parquet" -D saida --clobber || true
+          done
+      - name: Previsao (IFS, AIFS, GFS, GEFS, CFS, SEAS5 e consenso)
+        run: cd src && python previsao.py
+      - name: Observado dos ultimos 20 dias (MERGE e SAMeT)
+        continue-on-error: true
+        run: cd src && python historico.py recente 20
+      - name: Publica nos Releases
+        run: |
+          bash scripts/publicar.sh previsao "Previsao diaria (todos os modelos)" saida/previsao_modelos.parquet
+          mes=$(date -u +%Y-%m)
+          bash scripts/publicar.sh "arquivo-$mes" "Arquivo de previsoes $mes" saida/previsao_2*.parquet
+          if ls saida/historico_*.parquet >/dev/null 2>&1; then
+            bash scripts/publicar.sh historico "Historico observado CPTEC (MERGE + SAMeT)" saida/historico_*.parquet
+          fi
