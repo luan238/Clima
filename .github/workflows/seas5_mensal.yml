@@ -8,7 +8,7 @@ permissions:
 jobs:
   seas5:
     runs-on: ubuntu-latest
-    timeout-minutes: 300          # a fila da CDS pode demorar
+    timeout-minutes: 240          # a fila da CDS pode demorar
     env:
       GH_TOKEN: ${{ github.token }}
       CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
