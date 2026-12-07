@@ -79,7 +79,10 @@ def existe(tabela):
 def texto(df):
     df = df.copy()
     for c in df.columns:
-        df[c] = df[c].astype(str).where(df[c].notna(), None)
+        if pd.api.types.is_datetime64_any_dtype(df[c]):
+            df[c] = df[c].dt.strftime("%Y-%m-%d").where(df[c].notna(), None)
+        else:
+            df[c] = df[c].astype(str).where(df[c].notna(), None)
     return df
 
 
