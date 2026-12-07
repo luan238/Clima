@@ -96,21 +96,6 @@ def substituir(tabela, df):
 
 
 # ---------------------------------------------------------------- principal
-_RODOU = False
-
-
-def gaio_main():
-    global _RODOU
-    if _RODOU:            # o Gaio pode chamar de novo: roda uma vez so
-        return
-    _RODOU = True
-    try:
-        _executar()
-    except Exception:
-        print("[ERRO]", traceback.format_exc(), flush=True)
-        raise
-
-
 def _executar():
     # municipios (so na primeira vez)
     if not existe(T_MUN):
@@ -145,4 +130,10 @@ def _executar():
     print("previsao:", len(prev), "linhas", prev.groupby("modelo").size().to_dict(), flush=True)
 
 
-gaio_main()
+
+# O Gaio ja coloca este codigo dentro da funcao gaio_main dele: basta executar.
+try:
+    _executar()
+except Exception:
+    print("[ERRO]", traceback.format_exc(), flush=True)
+    raise
