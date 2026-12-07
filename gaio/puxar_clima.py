@@ -10,8 +10,13 @@ Tabelas (todas as colunas em texto, padrao do create_df do Gaio):
 Depois, todo dia: troca a previsao inteira e regrava so os ultimos 30 dias do historico.
 Agende no Gaio para rodar depois das 08h (o GitHub publica por volta das 07h).
 """
-import io, datetime as dt
+import io, sys, subprocess, traceback, datetime as dt
 import pandas as pd, requests
+
+try:                                            # leitor de Parquet; instala se o Gaio nao tiver
+    import pyarrow  # noqa: F401
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pyarrow"], check=False)
 
 TOKEN = "COLE_AQUI_O_TOKEN_DO_GITHUB"      # fine-grained token: so o repo clima, permissao Contents = Read
 REPO = "luan238/clima"
@@ -26,6 +31,11 @@ CAB = {"Authorization": f"Bearer {TOKEN}", "X-GitHub-Api-Version": "2022-11-28"}
 # ---------------------------------------------------------------- GitHub
 def arquivos(tag):
     r = requests.get(f"{API}/releases/tags/{tag}", headers=CAB, timeout=60)
+    if r.status_code == 404:
+        print(f"[AVISO] Release '{tag}' ainda nao existe no GitHub", flush=True)
+        return {}
+    if r.status_code == 401:
+        raise RuntimeError("Token do GitHub invalido ou expirado")
     r.raise_for_status()
     return {a["name"]: a["url"] for a in r.json()["assets"]}
 
@@ -44,6 +54,7 @@ def ler_arquivo_repo(caminho):
 
 # ---------------------------------------------------------------- Gaio
 def _sql(cmd):
+    ultimo = None
     for metodo in ("command", "execute", "query", "query_df"):
         f = getattr(bucket, metodo, None)
         if f:
@@ -85,19 +96,36 @@ def substituir(tabela, df):
 
 
 # ---------------------------------------------------------------- principal
+_RODOU = False
+
+
 def gaio_main():
+    global _RODOU
+    if _RODOU:            # o Gaio pode chamar de novo: roda uma vez so
+        return
+    _RODOU = True
+    try:
+        _executar()
+    except Exception:
+        print("[ERRO]", traceback.format_exc(), flush=True)
+        raise
+
+
+def _executar():
     # municipios (so na primeira vez)
     if not existe(T_MUN):
         gravar(T_MUN, ler_arquivo_repo("dados/municipios.csv"))
-        print("municipios gravados")
+        print("municipios gravados", flush=True)
 
     # historico
     hist = arquivos("historico")
     anos = sorted(n for n in hist if n.startswith("historico_"))
-    if not existe(T_HIST):
+    if not anos:
+        print("[AVISO] sem historico; rode 'Historico (carga inicial)' no GitHub", flush=True)
+    elif not existe(T_HIST):
         for n in anos:                                   # carga inicial completa
             df = ler_parquet(hist[n]); gravar(T_HIST, df)
-            print(n, len(df), "linhas")
+            print(n, len(df), "linhas", flush=True)
     else:
         corte = (dt.date.today() - dt.timedelta(days=DIAS_RECENTES)).isoformat()
         partes = [ler_parquet(hist[n]) for n in anos[-2:]]
@@ -105,9 +133,16 @@ def gaio_main():
         df = df[pd.to_datetime(df["data"]) >= pd.Timestamp(corte)]
         _sql(f"ALTER TABLE {T_HIST} DELETE WHERE data >= '{corte}' SETTINGS mutations_sync = 2")
         gravar(T_HIST, df)
-        print("historico recente:", len(df), "linhas desde", corte)
+        print("historico recente:", len(df), "linhas desde", corte, flush=True)
 
     # previsao (troca inteira)
-    prev = ler_parquet(arquivos("previsao")["previsao_modelos.parquet"])
+    a = arquivos("previsao")
+    if "previsao_modelos.parquet" not in a:
+        print("[AVISO] sem previsao; rode 'Previsao diaria' no GitHub", flush=True)
+        return
+    prev = ler_parquet(a["previsao_modelos.parquet"])
     substituir(T_PREV, prev)
-    print("previsao:", len(prev), "linhas", prev.groupby("modelo").size().to_dict())
+    print("previsao:", len(prev), "linhas", prev.groupby("modelo").size().to_dict(), flush=True)
+
+
+gaio_main()
