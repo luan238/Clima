@@ -89,8 +89,7 @@ def texto(df):
 def gravar(tabela, df):
     df = texto(df)
     if not existe(tabela):
-        bucket.create_df(tabela, df.head(1000))
-        df = df.iloc[1000:]
+        bucket.create_df(tabela, df.head(1000))   # o create_df so cria a tabela: as linhas vao todas no insert
     for i in range(0, len(df), LOTE):
         bucket.insert_df(tabela, df.iloc[i:i + LOTE])
 
@@ -102,6 +101,13 @@ def substituir(tabela, df):
 
 
 # ---------------------------------------------------------------- principal
+def contar(tabela):
+    try:
+        return int(pd.to_numeric(bucket.query_df(f"SELECT count() AS n FROM {tabela}")["n"]).iloc[0])
+    except Exception:
+        return 0
+
+
 def tem_coluna(tabela, coluna):
     try:
         bucket.query_df(f"SELECT {coluna} FROM {tabela} LIMIT 1")
@@ -125,10 +131,12 @@ def _executar():
             _sql(f"DROP TABLE {t}")
             print("recriando", t, "com a coluna uf", flush=True)
 
-    # municipios (so na primeira vez)
-    if not existe(T_MUN):
+    # municipios (refaz se estiver incompleta)
+    if not existe(T_MUN) or contar(T_MUN) < len(mun):
+        if existe(T_MUN):
+            _sql(f"TRUNCATE TABLE {T_MUN}")
         gravar(T_MUN, mun)
-        print("municipios gravados", flush=True)
+        print("municipios gravados:", len(mun), flush=True)
 
     # historico
     hist = arquivos("historico")
@@ -140,6 +148,20 @@ def _executar():
             df = com_uf(ler_parquet(hist[n])); gravar(T_HIST, df)
             print(n, len(df), "linhas", flush=True)
     else:
+        # confere os anos ja fechados: ano incompleto e regravado inteiro
+        cont = bucket.query_df(f"SELECT substring(toString(data), 1, 4) AS ano, count() AS n FROM {T_HIST} GROUP BY ano")
+        cont = dict(zip(cont["ano"].astype(str), pd.to_numeric(cont["n"])))
+        ano_atual = dt.date.today().year
+        for n in anos:
+            ano = int(n[10:14])
+            if ano >= ano_atual:
+                continue
+            dias = 366 if ano % 4 == 0 else 365
+            if cont.get(str(ano), 0) < len(mun) * dias:
+                df = com_uf(ler_parquet(hist[n]))
+                _sql(f"ALTER TABLE {T_HIST} DELETE WHERE substring(toString(data), 1, 4) = '{ano}' SETTINGS mutations_sync = 2")
+                gravar(T_HIST, df)
+                print(f"historico {ano} regravado: {len(df)} linhas (tinha {cont.get(str(ano), 0)})", flush=True)
         corte = (dt.date.today() - dt.timedelta(days=DIAS_RECENTES)).isoformat()
         partes = [ler_parquet(hist[n]) for n in anos[-2:]]
         df = pd.concat(partes)
