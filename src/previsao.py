@@ -235,8 +235,10 @@ def main(modelos):
             continue
         if "ponto" in x.columns:
             x = finalizar(x, MUN, nome, rodada, HOJE)
-        else:  # SEAS5 ja vem por cod_ibge
-            x["modelo"], x["rodada"] = nome, pd.Timestamp(rodada).date()
+        else:  # SEAS5 ja vem por cod_ibge (media "SEAS5" e controle "SEAS5_CTRL")
+            if "modelo" not in x.columns:
+                x["modelo"] = nome
+            x["rodada"] = pd.Timestamp(rodada).date()
             x["lead_dias"] = (pd.to_datetime(x["data"]) - HOJE).dt.days.astype("int16")
             x = x[["cod_ibge", "data", "modelo", "rodada", "lead_dias", "tmax", "tmin", "chuva"]]
         x = x[(x.lead_dias >= 0) & (x.lead_dias <= HORIZONTE)]

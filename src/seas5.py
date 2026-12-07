@@ -36,15 +36,10 @@ def pedido(rodada, var):
             "data_format": "grib"}
 
 
-def processar(arquivos, rodada):
-    soma, cont = defaultdict(float), defaultdict(int)
-    for m in (m for a in arquivos for m in iter_grib(a)):
-        k = (m["nome"], m["ini_h"], m["fim_h"])
-        soma[k] = soma[k] + nos_pontos(m, MUN)
-        cont[k] += 1
+def _serie(regs_dict, rodada):
+    """regs_dict: {(nome, ini, fim): valores} -> DataFrame diario por municipio."""
     regs, acum = [], {}
-    for (nome, ini, fim), s in soma.items():
-        v = s / cont[(nome, ini, fim)]
+    for (nome, ini, fim), v in regs_dict.items():
         if nome in ("mx2t24", "tmax"):
             regs.append(("tmax", fim - 24, fim, v))
         elif nome in ("mn2t24", "tmin"):
@@ -56,10 +51,27 @@ def processar(arquivos, rodada):
         acum[0] = np.zeros(len(MUN)); p = [0] + p
     for a, b in zip(p[:-1], p[1:]):
         regs.append(("chuva", a, b, acum[b] - acum[a]))
-    df = finalizar(diario(regs, rodada, len(MUN)), MUN)
+    return finalizar(diario(regs, rodada, len(MUN)), MUN)
+
+
+def processar(arquivos, rodada):
+    """SEAS5 = media dos 51 membros; SEAS5_CTRL = membro de controle (um cenario com dias secos e de chuva)."""
+    soma, cont, ctrl = defaultdict(float), defaultdict(int), {}
+    for m in (m for a in arquivos for m in iter_grib(a)):
+        k = (m["nome"], m["ini_h"], m["fim_h"])
+        v = nos_pontos(m, MUN)
+        soma[k] = soma[k] + v
+        cont[k] += 1
+        if m["membro"] == 0:
+            ctrl[k] = v
+    media = _serie({k: soma[k] / cont[k] for k in soma}, rodada).assign(modelo="SEAS5")
+    partes = [media]
+    if ctrl:
+        partes.append(_serie(ctrl, rodada).assign(modelo="SEAS5_CTRL"))
+    df = pd.concat(partes, ignore_index=True)
     df["rodada"] = rodada.date()
     df.to_parquet(ULTIMO, index=False, compression="zstd")
-    log("SEAS5 salvo", len(df), "linhas", df.data.min(), "->", df.data.max())
+    log("SEAS5 salvo", len(df), "linhas", df.groupby("modelo").size().to_dict())
 
 
 def main():
@@ -67,7 +79,8 @@ def main():
     hoje = pd.Timestamp.now("UTC").tz_localize(None).normalize()
     inicio = hoje.replace(day=1)
     rodada = inicio if hoje.day >= 6 else (inicio - pd.Timedelta(days=1)).replace(day=1)   # sai no dia 5
-    if os.path.exists(ULTIMO) and str(pd.read_parquet(ULTIMO, columns=["rodada"]).rodada.iloc[0]) == str(rodada.date()):
+    if os.path.exists(ULTIMO) and str(pd.read_parquet(ULTIMO, columns=["rodada"]).rodada.iloc[0]) == str(rodada.date()) \
+            and "SEAS5_CTRL" in set(pd.read_parquet(ULTIMO).get("modelo", pd.Series(dtype=str))):
         log("SEAS5 de", rodada.date(), "ja esta pronto"); return
     est = json.load(open(PEDIDOS)) if os.path.exists(PEDIDOS) else {}
     if est.get("rodada") != str(rodada.date()):
