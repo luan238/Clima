@@ -178,7 +178,7 @@ def seas5():
         return None
     df = pd.read_parquet(p)
     rodada = df["rodada"].iloc[0]
-    return rodada, df.drop(columns=["rodada"])
+    return rodada, df.drop(columns=[c for c in ("rodada", "versao") if c in df.columns])
 
 
 # ------------------------------------------------------------------ consenso

@@ -139,7 +139,7 @@ def nos_pontos(msg, mun, modo="bilinear"):
 
 
 # ---------------------------------------------------------------- agregacao diaria
-def diario(registros, rodada, n_pontos, min_horas_chuva=23):
+def diario(registros, rodada, n_pontos, min_horas_chuva=23, dividir=True):
     """registros: lista de (var, ini_h, fim_h, valores[n_pontos]) com horas contadas a partir da rodada (UTC).
     var: 't' (instantaneo), 'tmax'/'tmin' (extremo do intervalo, K ou C), 'chuva' (mm no intervalo).
     Retorna DataFrame (ponto, data, tmax, tmin, chuva) em dia local."""
@@ -161,6 +161,11 @@ def diario(registros, rodada, n_pontos, min_horas_chuva=23):
                 tn[d] = np.fmin(tn.get(d, np.full(n_pontos, np.nan)), val)
         else:
             val = np.clip(val, 0, None)
+            if not dividir:                                 # intervalo inteiro no dia do meio (nao espalha a chuva)
+                d = dia((ini + fim) / 2)
+                ch[d] = ch.get(d, 0) + val
+                horas[d] = horas.get(d, 0) + (fim - ini)
+                continue
             a, b = base + pd.Timedelta(hours=ini), base + pd.Timedelta(hours=fim)
             while a < b:                                    # divide o intervalo nas meias-noites
                 fim_dia = a.normalize() + pd.Timedelta(days=1)

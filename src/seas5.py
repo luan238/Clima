@@ -18,6 +18,7 @@ VARS = ["maximum_2m_temperature_in_the_last_24_hours", "minimum_2m_temperature_i
 
 import json
 
+VERSAO = 2          # mude para reprocessar o mesmo mes
 PEDIDOS = os.path.join(SAIDA, "seas5_pedidos.json")
 ULTIMO = os.path.join(SAIDA, "seas5_ultimo.parquet")
 
@@ -36,7 +37,7 @@ def pedido(rodada, var):
             "data_format": "grib"}
 
 
-def _serie(regs_dict, rodada):
+def _serie(regs_dict, rodada, dividir=True):
     """regs_dict: {(nome, ini, fim): valores} -> DataFrame diario por municipio."""
     regs, acum = [], {}
     for (nome, ini, fim), v in regs_dict.items():
@@ -51,7 +52,7 @@ def _serie(regs_dict, rodada):
         acum[0] = np.zeros(len(MUN)); p = [0] + p
     for a, b in zip(p[:-1], p[1:]):
         regs.append(("chuva", a, b, acum[b] - acum[a]))
-    return finalizar(diario(regs, rodada, len(MUN)), MUN)
+    return finalizar(diario(regs, rodada, len(MUN), dividir=dividir), MUN)
 
 
 def processar(arquivos, rodada):
@@ -62,14 +63,15 @@ def processar(arquivos, rodada):
         v = nos_pontos(m, MUN)
         soma[k] = soma[k] + v
         cont[k] += 1
-        if m["membro"] == 0:
-            ctrl[k] = v
+        if m["membro"] == 0:          # controle: celula mais proxima, sem suavizar (mantem dias secos)
+            ctrl[k] = nos_pontos(m, MUN, modo="vizinho")
     media = _serie({k: soma[k] / cont[k] for k in soma}, rodada).assign(modelo="SEAS5")
     partes = [media]
     if ctrl:
-        partes.append(_serie(ctrl, rodada).assign(modelo="SEAS5_CTRL"))
+        partes.append(_serie(ctrl, rodada, dividir=False).assign(modelo="SEAS5_CTRL"))
     df = pd.concat(partes, ignore_index=True)
     df["rodada"] = rodada.date()
+    df["versao"] = VERSAO
     df.to_parquet(ULTIMO, index=False, compression="zstd")
     log("SEAS5 salvo", len(df), "linhas", df.groupby("modelo").size().to_dict())
 
@@ -80,7 +82,7 @@ def main():
     inicio = hoje.replace(day=1)
     rodada = inicio if hoje.day >= 6 else (inicio - pd.Timedelta(days=1)).replace(day=1)   # sai no dia 5
     if os.path.exists(ULTIMO) and str(pd.read_parquet(ULTIMO, columns=["rodada"]).rodada.iloc[0]) == str(rodada.date()) \
-            and "SEAS5_CTRL" in set(pd.read_parquet(ULTIMO).get("modelo", pd.Series(dtype=str))):
+            and VERSAO in set(pd.read_parquet(ULTIMO).get("versao", pd.Series(dtype=int))):
         log("SEAS5 de", rodada.date(), "ja esta pronto"); return
     est = json.load(open(PEDIDOS)) if os.path.exists(PEDIDOS) else {}
     if est.get("rodada") != str(rodada.date()):
