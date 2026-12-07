@@ -43,7 +43,10 @@ def arquivos(tag):
 def ler_parquet(url_asset):
     r = requests.get(url_asset, headers={**CAB, "Accept": "application/octet-stream"}, timeout=600)
     r.raise_for_status()
-    return pd.read_parquet(io.BytesIO(r.content))
+    # le com o pyarrow direto (o pd.read_parquet quebra quando as versoes do pandas e do pyarrow nao combinam)
+    import pyarrow.parquet as pq
+    t = pq.read_table(io.BytesIO(r.content))
+    return pd.DataFrame({c: t.column(c).to_numpy(zero_copy_only=False) for c in t.column_names})
 
 
 def ler_arquivo_repo(caminho):
