@@ -2,8 +2,8 @@
 
 Tabelas (todas as colunas em texto, padrao do create_df do Gaio):
   clima_c1_municipios  codigo IBGE, nome, UF, latitude, longitude (5.571 linhas)
-  clima_c2_historico   observado diario desde 2010: cod_ibge, data, tmax, tmin, chuva (CPTEC MERGE/SAMeT)
-  clima_c3_previsao    previsao 0-90 dias por modelo: cod_ibge, data, modelo, rodada, lead_dias, tmax, tmin, chuva
+  clima_c2_historico   observado diario desde 2010: cod_ibge, uf, data, tmax, tmin, chuva (CPTEC MERGE/SAMeT)
+  clima_c3_previsao    previsao 0-90 dias por modelo: cod_ibge, uf, data, modelo, rodada, lead_dias, tmax, tmin, chuva
                        modelos: IFS, AIFS, GFS, GEFS, CFS, SEAS5 e CONSENSO
 
 1a execucao: carrega o historico inteiro (2010 em diante, ~35 milhoes de linhas; demora).
@@ -96,10 +96,32 @@ def substituir(tabela, df):
 
 
 # ---------------------------------------------------------------- principal
+def tem_coluna(tabela, coluna):
+    try:
+        bucket.query_df(f"SELECT {coluna} FROM {tabela} LIMIT 1")
+        return True
+    except Exception:
+        return False
+
+
 def _executar():
+    mun = ler_arquivo_repo("dados/municipios.csv")
+    uf_de = dict(zip(mun["codigo_ibge"].astype(int), mun["uf"]))
+
+    def com_uf(df):                       # coluna uf: o painel filtra por estado
+        df = df.copy()
+        df.insert(1, "uf", df["cod_ibge"].astype(int).map(uf_de))
+        return df
+
+    # tabelas antigas sem a coluna uf: recria
+    for t in (T_HIST, T_PREV):
+        if existe(t) and not tem_coluna(t, "uf"):
+            _sql(f"DROP TABLE {t}")
+            print("recriando", t, "com a coluna uf", flush=True)
+
     # municipios (so na primeira vez)
     if not existe(T_MUN):
-        gravar(T_MUN, ler_arquivo_repo("dados/municipios.csv"))
+        gravar(T_MUN, mun)
         print("municipios gravados", flush=True)
 
     # historico
@@ -109,7 +131,7 @@ def _executar():
         print("[AVISO] sem historico; rode 'Historico (carga inicial)' no GitHub", flush=True)
     elif not existe(T_HIST):
         for n in anos:                                   # carga inicial completa
-            df = ler_parquet(hist[n]); gravar(T_HIST, df)
+            df = com_uf(ler_parquet(hist[n])); gravar(T_HIST, df)
             print(n, len(df), "linhas", flush=True)
     else:
         corte = (dt.date.today() - dt.timedelta(days=DIAS_RECENTES)).isoformat()
@@ -117,7 +139,7 @@ def _executar():
         df = pd.concat(partes)
         df = df[pd.to_datetime(df["data"]) >= pd.Timestamp(corte)]
         _sql(f"ALTER TABLE {T_HIST} DELETE WHERE data >= '{corte}' SETTINGS mutations_sync = 2")
-        gravar(T_HIST, df)
+        gravar(T_HIST, com_uf(df))
         print("historico recente:", len(df), "linhas desde", corte, flush=True)
 
     # previsao (troca inteira)
@@ -125,7 +147,7 @@ def _executar():
     if "previsao_modelos.parquet" not in a:
         print("[AVISO] sem previsao; rode 'Previsao diaria' no GitHub", flush=True)
         return
-    prev = ler_parquet(a["previsao_modelos.parquet"])
+    prev = com_uf(ler_parquet(a["previsao_modelos.parquet"]))
     substituir(T_PREV, prev)
     print("previsao:", len(prev), "linhas", prev.groupby("modelo").size().to_dict(), flush=True)
 
