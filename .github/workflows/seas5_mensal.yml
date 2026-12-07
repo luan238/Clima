@@ -1,14 +1,18 @@
 name: SEAS5 mensal
+# Nao espera a fila da CDS: envia o pedido e confere a cada 8 horas ate ficar pronto (cada execucao leva ~2 min).
 on:
   schedule:
-    - cron: "43 13 6 * *"       # dia 6 de cada mes (o SEAS5 sai no dia 5)
+    - cron: "41 */8 * * *"
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: seas5
+  cancel-in-progress: false
 jobs:
   seas5:
     runs-on: ubuntu-latest
-    timeout-minutes: 240          # a fila da CDS pode demorar
+    timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
       CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
@@ -19,5 +23,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Estado anterior
+        run: |
+          mkdir -p saida
+          gh release download seas5 -p seas5_ultimo.parquet -p seas5_pedidos.json -D saida || true
       - run: cd src && python seas5.py
-      - run: bash scripts/publicar.sh seas5 "ECMWF SEAS5 (mensal)" saida/seas5_ultimo.parquet
+      - name: Publica
+        run: |
+          arqs=$(ls saida/seas5_ultimo.parquet saida/seas5_pedidos.json 2>/dev/null || true)
+          [ -n "$arqs" ] && bash scripts/publicar.sh seas5 "ECMWF SEAS5 (mensal)" $arqs || true

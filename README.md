@@ -24,7 +24,7 @@ Gera todo dia, de graça e só com dados brutos oficiais, a **previsão até 90 
 ## Rotinas (aba *Actions*)
 - **Previsao diaria** — 06:17 de Brasília; também atualiza os últimos 20 dias do histórico.
 - **Historico (carga inicial)** — rodar uma vez à mão (*Run workflow*), padrão 2010–2026.
-- **SEAS5 mensal** — dia 6 de cada mês; precisa do secret `CDSAPI_KEY`.
+- **SEAS5 mensal** — confere a cada 8 h (envia o pedido à CDS e baixa quando a fila liberar); precisa do secret `CDSAPI_KEY`.
 
 ## Configuração (uma vez)
 1. *Settings → Secrets and variables → Actions → New repository secret*: `CDSAPI_KEY` = seu token da CDS.

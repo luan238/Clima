@@ -7,4 +7,4 @@ h5py>=3.10
 eccodes>=2.37
 eccodeslib>=2.37
 ecmwf-opendata>=0.3.20
-cdsapi>=0.7.4
+ecmwf-datastores-client>=0.4
