@@ -95,7 +95,7 @@
     .campo select:focus { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(245, 130, 32, .12); }
 
     /* KPIs */
-    .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
     .stat-card {
       background: linear-gradient(180deg, #ffffff 0%, #f3f5f8 100%);
       padding: 16px 10px 54px; min-height: 118px; position: relative; text-align: center;
@@ -152,7 +152,7 @@
 
     @media (max-width: 1180px) {
       .dois-mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .kpis { grid-template-columns: repeat(3, 1fr); }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 760px) {
       .dois-mapas { grid-template-columns: 1fr; }
@@ -215,16 +215,6 @@
         <div class="stat-valor" id="kpiTmin">0,0<span>°C</span></div>
         <div class="stat-icone"><i class="fa-solid fa-temperature-arrow-down"></i></div>
         <div class="stat-label">Temperatura<br>Mínima (°C)</div>
-      </article>
-      <article class="card stat-card">
-        <div class="stat-valor" id="kpiVento">0,0<span>km/h</span></div>
-        <div class="stat-icone"><i class="fa-solid fa-wind"></i></div>
-        <div class="stat-label">Velocidade Média<br>do Vento (km/h)</div>
-      </article>
-      <article class="card stat-card">
-        <div class="stat-valor" id="kpiUmidade">0,0<span>%</span></div>
-        <div class="stat-icone"><i class="fa-solid fa-droplet"></i></div>
-        <div class="stat-label">Umidade<br>Atmosférica (%)</div>
       </article>
       <article class="card stat-card laranja">
         <div class="stat-valor" id="kpiDiasChuva">0</div>
@@ -598,8 +588,6 @@
         document.getElementById('kpiChuva').innerHTML = '0,0<span>mm</span>';
         document.getElementById('kpiTmax').innerHTML = '0,0<span>°C</span>';
         document.getElementById('kpiTmin').innerHTML = '0,0<span>°C</span>';
-        document.getElementById('kpiVento').innerHTML = '–<span>km/h</span>';
-        document.getElementById('kpiUmidade').innerHTML = '–<span>%</span>';
         document.getElementById('kpiDiasChuva').innerText = contarDiasDeChuva(dadosContextoGeral || []);
         return;
       }
@@ -610,8 +598,6 @@
       document.getElementById('kpiChuva').innerHTML = fmtNum(totalChuva / diasNoConjunto) + '<span>mm</span>';
       document.getElementById('kpiTmax').innerHTML = fmtNum(avg('Temperatura_Maxima_C_')) + '<span>°C</span>';
       document.getElementById('kpiTmin').innerHTML = fmtNum(avg('Temperatura_Minima_C_')) + '<span>°C</span>';
-      document.getElementById('kpiVento').innerHTML = '–<span>km/h</span>';   // CPTEC não tem vento
-      document.getElementById('kpiUmidade').innerHTML = '–<span>%</span>';     // CPTEC não tem umidade
       document.getElementById('kpiDiasChuva').innerText = contarDiasDeChuva(dadosContextoGeral || dadosAnoAtual);
     }
 
