@@ -153,7 +153,7 @@
     <!-- Filtros Inteligentes -->
     <section class="card filtros">
       <div class="filtros-grid">
-        <div class="campo"><label>Produto</label><select id="filtroProduto"></select></div>
+        <div class="campo" style="display:none"><label>Produto</label><select id="filtroProduto"><option value="CONSULTORIA">CONSULTORIA</option></select></div>
 
         <!-- Safra só aparece se Soja ou Milho -->
         <div class="campo" id="wrapFiltroSafra" style="display: none;">
@@ -202,20 +202,24 @@
         <div class="stat-label">Dias de Chuva<br>no Período</div>
       </article>
     </section>
+    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE e SAMeT)</p>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPrecipitacaoAcumulada">Precipitação Acumulada [mm]</h2></div>
       <div class="chart-full-container"><canvas id="graficoPrecipitacaoAcumulada"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPerfilMensal">Perfil Mensal da Curva de Chuvas (mm)</h2></div>
       <div class="chart-full-container"><canvas id="graficoPerfilMensal"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPerfilMensalDias">Perfil Mensal Apenas Dias com Chuva (mm)</h2></div>
       <div class="chart-full-container"><canvas id="graficoPerfilMensalDiasComChuva"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
     <section class="dois-mapas">
@@ -241,7 +245,7 @@
         </div>
       </article>
     </section>
-    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE) · cobertura América do Sul · atualização automática, diária</p>
+    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
@@ -258,23 +262,26 @@
         <img id="imgPrevisaoChuva" class="mapa-imagem" alt="Mapa de previsão de chuva acumulada" />
         <div class="mapa-loading" id="loadingPrevisaoChuva"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
       </div>
-      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE · modelo de previsão numérica · atualização diária</p>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (BAM)</p>
     </section>
 
     <!-- Gráfico Comparativo: Título dinâmico Todas as Safras vs Todos os Anos -->
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloGraficoComparativo">Média Mensal de Chuvas [mm] — Todas as Safras</h2></div>
       <div class="chart-container"><canvas id="graficoAnos"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloMensalStats">Média Mensal de Chuvas [mm]</h2></div>
       <div class="chart-full-container"><canvas id="graficoMensalStats"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
     <section class="card grafico-card">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloDiario">Perfil Diário de Chuvas [mm]</h2></div>
       <div class="chart-full-container"><canvas id="graficoDiarioStats"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
   </main>
@@ -1187,8 +1194,7 @@
 
       try {
         if (typeof context === "undefined" || !context.query) throw new Error("Gaio Data OS não detectado.");
-        preencherSelect('filtroProduto', PRODUTOS_CONHECIDOS.slice().sort(), false);
-        document.getElementById('filtroProduto').value = 'SOJA';
+        document.getElementById('filtroProduto').value = 'CONSULTORIA';   // sem filtro de produto: ano civil
         atualizarVisibilidadeFiltros();
         configurarEventos();
         document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Carregando municípios...`;
