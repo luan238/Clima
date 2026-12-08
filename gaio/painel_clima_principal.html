@@ -486,6 +486,15 @@
           console.info('Clima: ' + cod + ' (' + typeof valor + ') -> ' + linhas.length + ' linhas');
           if (linhas.length) break;
         }
+        if (!linhas.length) {                       // diagnostico: o que a tabela tem para o mesmo estado
+          try {
+            const m = municipios.find(function(x) { return x.cod === String(cod); });
+            const amostra = comoLista(await context.query.select(["cod_ibge", "uf", "data", "chuva"]).from(T_HIST)
+              .filter("uf", "eq", m ? m.uf : uf).limit(3).run());
+            window.__climaDiag = 'Amostra da ' + T_HIST + ' (' + (m ? m.uf : uf) + '): ' + JSON.stringify(amostra);
+          } catch (e) { window.__climaDiag = 'Consulta de diagnóstico falhou: ' + (e && e.message || e); }
+          console.warn(window.__climaDiag);
+        }
       } else {
         const colunas = ["data", "avg(toFloat64OrNull(chuva)) as chuva", "avg(toFloat64OrNull(tmax)) as tmax", "avg(toFloat64OrNull(tmin)) as tmin"];
         linhas = await buscarTodasPaginas(async function(off) {
@@ -547,7 +556,7 @@
         serieAtual = await buscarSerie(fEst, fCid);
         montarDadosBrutos();
         document.getElementById('dataBase').innerHTML = dadosBrutos.length ? textoStatusDados()
-          : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${rotuloLocal} ainda não está na ${T_HIST} (carga incompleta no Gaio: rode o Python de novo)`;
+          : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${rotuloLocal} ainda não está na ${T_HIST} — ${(window.__climaDiag || '').slice(0, 300)}`;
       } catch (e) {
         serieAtual = []; dadosBrutos = [];
         document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Erro ao consultar ${rotuloLocal} (marque ${T_MUN} e ${T_HIST} no Context)`;
