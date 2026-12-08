@@ -23,6 +23,8 @@ REPO = "luan238/clima"
 T_MUN, T_HIST, T_PREV = "clima_c1_municipios", "clima_c2_historico", "clima_c3_previsao"
 LOTE = 500_000
 DIAS_RECENTES = 30
+MAX_MINUTOS = 25          # para antes do limite de tempo do Gaio; a proxima execucao continua de onde parou
+INICIO = dt.datetime.now()
 
 API = f"https://api.github.com/repos/{REPO}"
 CAB = {"Authorization": f"Bearer {TOKEN}", "X-GitHub-Api-Version": "2022-11-28"}
@@ -143,25 +145,31 @@ def _executar():
     anos = sorted(n for n in hist if n.startswith("historico_"))
     if not anos:
         print("[AVISO] sem historico; rode 'Historico (carga inicial)' no GitHub", flush=True)
-    elif not existe(T_HIST):
-        for n in anos:                                   # carga inicial completa
-            df = com_uf(ler_parquet(hist[n])); gravar(T_HIST, df)
-            print(n, len(df), "linhas", flush=True)
     else:
-        # confere os anos ja fechados: ano incompleto e regravado inteiro
-        cont = bucket.query_df(f"SELECT substring(toString(data), 1, 4) AS ano, count() AS n FROM {T_HIST} GROUP BY ano")
-        cont = dict(zip(cont["ano"].astype(str), pd.to_numeric(cont["n"])))
-        ano_atual = dt.date.today().year
+        # confere cada ano (inclusive o atual): ano incompleto e regravado inteiro.
+        # Se o Gaio cortar a execucao no meio, a proxima execucao continua do ano que faltou.
+        cont = {}
+        if existe(T_HIST):
+            c = bucket.query_df(f"SELECT substring(toString(data), 1, 4) AS ano, count() AS n FROM {T_HIST} GROUP BY ano")
+            cont = dict(zip(c["ano"].astype(str), pd.to_numeric(c["n"])))
+        ontem = dt.date.today() - dt.timedelta(days=1)
+        faltando = []
         for n in anos:
             ano = int(n[10:14])
-            if ano >= ano_atual:
-                continue
-            dias = 366 if ano % 4 == 0 else 365
+            fim = min(dt.date(ano, 12, 31), ontem - dt.timedelta(days=5))   # o CPTEC publica com alguns dias de atraso
+            dias = (fim - dt.date(ano, 1, 1)).days + 1
             if cont.get(str(ano), 0) < len(mun) * dias:
+                if (dt.datetime.now() - INICIO).total_seconds() > MAX_MINUTOS * 60:
+                    faltando.append(ano); continue
                 df = com_uf(ler_parquet(hist[n]))
-                _sql(f"ALTER TABLE {T_HIST} DELETE WHERE substring(toString(data), 1, 4) = '{ano}' SETTINGS mutations_sync = 2")
+                if existe(T_HIST):
+                    _sql(f"ALTER TABLE {T_HIST} DELETE WHERE substring(toString(data), 1, 4) = '{ano}' SETTINGS mutations_sync = 2")
                 gravar(T_HIST, df)
                 print(f"historico {ano} regravado: {len(df)} linhas (tinha {cont.get(str(ano), 0)})", flush=True)
+        if faltando:
+            print(f"[AVISO] historico INCOMPLETO: faltam os anos {faltando}. Rode de novo para continuar.", flush=True)
+        else:
+            print("historico completo: todos os anos conferidos", flush=True)
         corte = (dt.date.today() - dt.timedelta(days=DIAS_RECENTES)).isoformat()
         partes = [ler_parquet(hist[n]) for n in anos[-2:]]
         df = pd.concat(partes)

@@ -547,7 +547,7 @@
         serieAtual = await buscarSerie(fEst, fCid);
         montarDadosBrutos();
         document.getElementById('dataBase').innerHTML = dadosBrutos.length ? textoStatusDados()
-          : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Sem histórico para ${rotuloLocal}`;
+          : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${rotuloLocal} ainda não está na ${T_HIST} (carga incompleta no Gaio: rode o Python de novo)`;
       } catch (e) {
         serieAtual = []; dadosBrutos = [];
         document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Erro ao consultar ${rotuloLocal} (marque ${T_MUN} e ${T_HIST} no Context)`;
