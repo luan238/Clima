@@ -417,6 +417,7 @@
     // =====================================================================================
     const T_MUN = 'clima_c1_municipios';
     const T_HIST = 'clima_c2_historico';
+    const T_PACK = 'clima_c4_hist_anual';
     const PRODUTOS_CONHECIDOS = ['SOJA', 'MILHO', 'CONSULTORIA'];
     const NOMES_UF = {AC:'Acre',AL:'Alagoas',AP:'Amapá',AM:'Amazonas',BA:'Bahia',CE:'Ceará',DF:'Distrito Federal',ES:'Espírito Santo',GO:'Goiás',MA:'Maranhão',MT:'Mato Grosso',MS:'Mato Grosso do Sul',MG:'Minas Gerais',PA:'Pará',PB:'Paraíba',PR:'Paraná',PE:'Pernambuco',PI:'Piauí',RJ:'Rio de Janeiro',RN:'Rio Grande do Norte',RS:'Rio Grande do Sul',RO:'Rondônia',RR:'Roraima',SC:'Santa Catarina',SP:'São Paulo',SE:'Sergipe',TO:'Tocantins'};
 
@@ -470,44 +471,23 @@
       preencherListaBusca();
     }
 
+    // Histórico empacotado (clima_c4_hist_anual): 1 linha por ano para cada cidade, estado ("UF:MG")
+    // ou Brasil ("BR"), com os valores diários separados por vírgula a partir de 1º de janeiro.
+    // Uma consulta pequena (até ~17 linhas) traz a série inteira: rápido e longe do limite de 9999.
     async function buscarSerie(uf, cod) {
-      const chave = cod !== 'Todos' ? 'c:' + cod : (uf !== 'Todos' ? 'u:' + uf : 'br');
+      const chave = cod !== 'Todos' ? String(cod) : (uf !== 'Todos' ? 'UF:' + uf : 'BR');
       if (cacheSeries[chave]) return cacheSeries[chave];
-      let linhas;
-      if (cod !== 'Todos') {
-        // o código vai como texto (a coluna é texto); se o Gaio não achar, tenta como número
-        for (const valor of [String(cod), Number(cod)]) {
-          try {
-            linhas = await buscarTodasPaginas(async function(off) {
-              return comoLista(await context.query.select(["data", "chuva", "tmax", "tmin"]).from(T_HIST)
-                .filter("cod_ibge", "eq", valor).limit(LIMITE).offset(off).run());
-            });
-          } catch (e) { console.warn('Consulta de ' + cod + ' (' + typeof valor + ') falhou:', e); window.__climaErro = (e && e.message) || String(e); linhas = []; }
-          console.info('Clima: ' + cod + ' (' + typeof valor + ') -> ' + linhas.length + ' linhas');
-          if (linhas.length) break;
+      const linhas = comoLista(await context.query.select(["chave", "ano", "chuva", "tmax", "tmin"]).from(T_PACK)
+        .filter("chave", "eq", chave).limit(LIMITE).run());
+      const serie = [];
+      linhas.sort(function(a, b) { return Number(a.ano) - Number(b.ano); }).forEach(function(r) {
+        const ano = Number(r.ano), ch = String(r.chuva || '').split(','), tx = String(r.tmax || '').split(','), tn = String(r.tmin || '').split(',');
+        for (let i = 0; i < ch.length; i++) {
+          const d = new Date(Date.UTC(ano, 0, 1 + i)).toISOString().slice(0, 10);
+          if (ch[i] === '' && (tx[i] || '') === '' && (tn[i] || '') === '') continue;
+          serie.push({ DATA: d, chuva: num(ch[i]), tmax: num(tx[i]), tmin: num(tn[i]) });
         }
-        if (!linhas.length) {                       // diagnostico: o que a tabela tem para o mesmo estado
-          try {
-            const m = municipios.find(function(x) { return x.cod === String(cod); });
-            const amostra = comoLista(await context.query.select(["cod_ibge", "uf", "data", "chuva"]).from(T_HIST)
-              .filter("uf", "eq", m ? m.uf : uf).limit(3).run());
-            window.__climaDiag = (window.__climaErro ? 'Erro do Gaio: ' + window.__climaErro + ' | ' : 'Consulta voltou vazia | ') + 'Amostra da ' + T_HIST + ' (' + (m ? m.uf : uf) + '): ' + JSON.stringify(amostra);
-          } catch (e) { window.__climaDiag = 'Consulta de diagnóstico falhou: ' + (e && e.message || e); }
-          console.warn(window.__climaDiag);
-        }
-      } else {
-        const colunas = ["data", "avg(toFloat64OrNull(chuva)) as chuva", "avg(toFloat64OrNull(tmax)) as tmax", "avg(toFloat64OrNull(tmin)) as tmin"];
-        linhas = await buscarTodasPaginas(async function(off) {
-          let q = context.query.select(colunas).from(T_HIST);
-          if (uf !== 'Todos') q = q.filter("uf", "eq", uf);
-          return comoLista(await q.groupBy(["data"]).limit(LIMITE).offset(off).run());
-        });
-      }
-      const pega = function(r, k) { return r[k] !== undefined ? r[k] : r['avg(toFloat64OrNull(' + k + '))']; };
-      const serie = linhas.map(function(r) {
-        return { DATA: String(r.data || '').slice(0, 10), chuva: num(pega(r, 'chuva')), tmax: num(pega(r, 'tmax')), tmin: num(pega(r, 'tmin')) };
-      }).filter(function(r) { return /^\d{4}-\d{2}-\d{2}$/.test(r.DATA); })
-        .sort(function(a, b) { return a.DATA < b.DATA ? -1 : 1; });
+      });
       cacheSeries[chave] = serie;
       return serie;
     }
@@ -556,10 +536,10 @@
         serieAtual = await buscarSerie(fEst, fCid);
         montarDadosBrutos();
         document.getElementById('dataBase').innerHTML = dadosBrutos.length ? textoStatusDados()
-          : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${rotuloLocal} ainda não está na ${T_HIST} — ${(window.__climaDiag || '').slice(0, 300)}`;
+          : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${rotuloLocal} ainda não está na ${T_PACK} (rode o Python até terminar a carga)`;
       } catch (e) {
         serieAtual = []; dadosBrutos = [];
-        document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Erro ao consultar ${rotuloLocal} (marque ${T_MUN} e ${T_HIST} no Context) — ${String((e && e.message) || e).slice(0, 200)}`;
+        document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Erro ao consultar ${rotuloLocal} (marque ${T_MUN} e ${T_PACK} no Context) — ${String((e && e.message) || e).slice(0, 200)}`;
       }
     }
 
