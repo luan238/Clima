@@ -482,7 +482,7 @@
               return comoLista(await context.query.select(["data", "chuva", "tmax", "tmin"]).from(T_HIST)
                 .filter("cod_ibge", "eq", valor).limit(LIMITE).offset(off).run());
             });
-          } catch (e) { console.warn('Consulta de ' + cod + ' (' + typeof valor + ') falhou:', e); linhas = []; }
+          } catch (e) { console.warn('Consulta de ' + cod + ' (' + typeof valor + ') falhou:', e); window.__climaErro = (e && e.message) || String(e); linhas = []; }
           console.info('Clima: ' + cod + ' (' + typeof valor + ') -> ' + linhas.length + ' linhas');
           if (linhas.length) break;
         }
@@ -491,7 +491,7 @@
             const m = municipios.find(function(x) { return x.cod === String(cod); });
             const amostra = comoLista(await context.query.select(["cod_ibge", "uf", "data", "chuva"]).from(T_HIST)
               .filter("uf", "eq", m ? m.uf : uf).limit(3).run());
-            window.__climaDiag = 'Amostra da ' + T_HIST + ' (' + (m ? m.uf : uf) + '): ' + JSON.stringify(amostra);
+            window.__climaDiag = (window.__climaErro ? 'Erro do Gaio: ' + window.__climaErro + ' | ' : 'Consulta voltou vazia | ') + 'Amostra da ' + T_HIST + ' (' + (m ? m.uf : uf) + '): ' + JSON.stringify(amostra);
           } catch (e) { window.__climaDiag = 'Consulta de diagnóstico falhou: ' + (e && e.message || e); }
           console.warn(window.__climaDiag);
         }
@@ -559,7 +559,7 @@
           : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${rotuloLocal} ainda não está na ${T_HIST} — ${(window.__climaDiag || '').slice(0, 300)}`;
       } catch (e) {
         serieAtual = []; dadosBrutos = [];
-        document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Erro ao consultar ${rotuloLocal} (marque ${T_MUN} e ${T_HIST} no Context)`;
+        document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Erro ao consultar ${rotuloLocal} (marque ${T_MUN} e ${T_HIST} no Context) — ${String((e && e.message) || e).slice(0, 200)}`;
       }
     }
 
