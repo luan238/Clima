@@ -65,6 +65,11 @@
       width: 100%; height: 38px; border: 1px solid #cfd6df; border-radius: 8px; background: #fff;
       color: var(--azul); padding: 0 11px; outline: none; transition: border .18s, box-shadow .18s; font-size: 12px;
     }
+    .campo input {
+      width: 100%; height: 38px; border: 1px solid #cfd6df; border-radius: 8px; background: #fff;
+      color: var(--azul); padding: 0 11px; outline: none; transition: border .18s, box-shadow .18s; font-size: 12px;
+    }
+    .campo input:focus { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(245, 130, 32, .12); }
     .campo select:focus { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(245, 130, 32, .12); }
 
     /* KPIs */
@@ -165,7 +170,7 @@
         <div class="campo" id="wrapFiltroMes"><label>Mês</label><select id="filtroMes"><option value="Todos">Todos</option></select></div>
 
         <div class="campo"><label>Estado</label><select id="filtroEstado"><option value="Todos">Todos</option></select></div>
-        <div class="campo"><label>Cidade</label><select id="filtroCidade"><option value="Todos">Todos</option></select></div>
+        <div class="campo"><label>Cidade</label><input id="buscaCidade" list="listaCidades" placeholder="Digite para buscar a cidade" autocomplete="off" aria-label="Buscar cidade"><datalist id="listaCidades"></datalist><select id="filtroCidade" style="display:none"><option value="Todos">Todos</option></select></div>
       </div>
     </section>
 
@@ -428,8 +433,17 @@
       sel.innerHTML = '<option value="Todos">Todos (Brasil)</option>' + ufs.map(function(u) { return '<option value="' + u + '">' + u + ' — ' + (NOMES_UF[u] || u) + '</option>'; }).join('');
     }
 
+    function rotuloCidade(m) { return m.nome + '/' + m.uf; }
+    function preencherListaBusca() {
+      const uf = document.getElementById('filtroEstado').value;
+      const lista = uf === 'Todos' ? municipios : municipios.filter(function(m) { return m.uf === uf; });
+      document.getElementById('listaCidades').innerHTML = lista.map(function(m) { return '<option value="' + rotuloCidade(m) + '"></option>'; }).join('');
+      const busca = document.getElementById('buscaCidade');
+      busca.placeholder = uf === 'Todos' ? 'Digite para buscar a cidade (Brasil)' : 'Digite a cidade ou deixe vazio (média ' + uf + ')';
+    }
     function preencherCidades() {
       const uf = document.getElementById('filtroEstado').value;
+      preencherListaBusca();
       const sel = document.getElementById('filtroCidade');
       if (uf === 'Todos') { sel.innerHTML = '<option value="Todos">Todos (escolha um estado)</option>'; return; }
       sel.innerHTML = '<option value="Todos">Todos (média do estado)</option>' +
@@ -1163,6 +1177,7 @@
       });
 
       document.getElementById('filtroEstado').addEventListener('change', async function() {
+        document.getElementById('buscaCidade').value = '';
         preencherCidades();
         await carregarSelecao();
         inicializarPainelComDadosInteligentes(true);
@@ -1172,6 +1187,31 @@
         await carregarSelecao();
         inicializarPainelComDadosInteligentes(true);
       });
+
+      const busca = document.getElementById('buscaCidade');
+      const normalizar = function(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
+      async function escolherCidadeDaBusca() {
+        const texto = normalizar(busca.value);
+        const selEst = document.getElementById('filtroEstado'), selCid = document.getElementById('filtroCidade');
+        if (!texto) {                                   // vazio = média do estado (ou do Brasil)
+          if (selCid.value === 'Todos') return;
+          selCid.value = 'Todos';
+        } else {
+          const uf = selEst.value;
+          const candidatos = municipios.filter(function(m) { return uf === 'Todos' || m.uf === uf; });
+          const m = candidatos.find(function(x) { return normalizar(rotuloCidade(x)) === texto; })
+                 || candidatos.find(function(x) { return normalizar(x.nome) === texto; });
+          if (!m) return;                               // ainda digitando: espera escolher da lista
+          busca.value = rotuloCidade(m);
+          if (selEst.value !== m.uf) { selEst.value = m.uf; preencherCidades(); }
+          if (selCid.value === m.cod) return;
+          selCid.value = m.cod;
+        }
+        await carregarSelecao();
+        inicializarPainelComDadosInteligentes(true);
+      }
+      busca.addEventListener('change', escolherCidadeDaBusca);
+      busca.addEventListener('input', function() { if (municipios.some(function(m) { return rotuloCidade(m) === busca.value; })) escolherCidadeDaBusca(); });
 
       ['filtroSafra', 'filtroAno'].forEach(function(id) {
         document.getElementById(id).addEventListener('change', function() {
