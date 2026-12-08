@@ -475,10 +475,17 @@
       if (cacheSeries[chave]) return cacheSeries[chave];
       let linhas;
       if (cod !== 'Todos') {
-        linhas = await buscarTodasPaginas(async function(off) {
-          return comoLista(await context.query.select(["data", "chuva", "tmax", "tmin"]).from(T_HIST)
-            .filter("cod_ibge", "eq", String(cod)).limit(LIMITE).offset(off).run());
-        });
+        // o código vai como texto (a coluna é texto); se o Gaio não achar, tenta como número
+        for (const valor of [String(cod), Number(cod)]) {
+          try {
+            linhas = await buscarTodasPaginas(async function(off) {
+              return comoLista(await context.query.select(["data", "chuva", "tmax", "tmin"]).from(T_HIST)
+                .filter("cod_ibge", "eq", valor).limit(LIMITE).offset(off).run());
+            });
+          } catch (e) { console.warn('Consulta de ' + cod + ' (' + typeof valor + ') falhou:', e); linhas = []; }
+          console.info('Clima: ' + cod + ' (' + typeof valor + ') -> ' + linhas.length + ' linhas');
+          if (linhas.length) break;
+        }
       } else {
         const colunas = ["data", "avg(toFloat64OrNull(chuva)) as chuva", "avg(toFloat64OrNull(tmax)) as tmax", "avg(toFloat64OrNull(tmin)) as tmin"];
         linhas = await buscarTodasPaginas(async function(off) {
