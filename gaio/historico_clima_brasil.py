@@ -3,7 +3,7 @@ Alimenta o Painel de Clima (principal) com o historico CPTEC/INPE (chuva MERGE, 
 de todos os municipios do Brasil desde 2010, a partir dos arquivos do repositorio luan238/clima.
 
 Tabelas:
-  clima_c1_municipios   codigo IBGE, nome, UF, latitude, longitude (5.571 linhas)
+  ibge_municipios       codigo IBGE, nome, UF, latitude, longitude (5.571 linhas)
   clima_c4_hist_anual   1 linha por ano para cada municipio, estado ("UF:MG") e Brasil ("BR"),
                         com os valores diarios de chuva/tmax/tmin separados por virgula (dia 1 = 1o de janeiro)
 
@@ -20,7 +20,7 @@ except ImportError:
 
 TOKEN = "COLE_AQUI_O_TOKEN_DO_GITHUB"      # fine-grained token: so o repo clima, permissao Contents = Read
 REPO = "luan238/clima"
-T_MUN = "clima_c1_municipios"
+T_MUN = "ibge_municipios"
 T_PACK = "clima_c4_hist_anual"
 LOTE = 500_000
 MAX_MINUTOS = 25          # para antes do limite de tempo do Gaio; a proxima execucao continua
