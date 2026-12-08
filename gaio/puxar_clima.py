@@ -3,8 +3,6 @@
 Tabelas (todas as colunas em texto, padrao do create_df do Gaio):
   clima_c1_municipios  codigo IBGE, nome, UF, latitude, longitude (5.571 linhas)
   clima_c2_historico   observado diario desde 2010: cod_ibge, uf, data, tmax, tmin, chuva (CPTEC MERGE/SAMeT)
-  clima_c4_hist_anual  o mesmo historico empacotado: chave (codigo IBGE, "UF:MG" ou "BR"), ano e os valores
-                       diarios de chuva/tmax/tmin separados por virgula (dia 1 = 1o de janeiro). Rapido para o painel.
   clima_c3_previsao    previsao 0-90 dias por modelo: cod_ibge, uf, data, modelo, rodada, lead_dias, tmax, tmin, chuva
                        modelos: IFS, AIFS, GFS, GEFS, CFS, SEAS5 e CONSENSO
 
@@ -13,7 +11,7 @@ Depois, todo dia: troca a previsao inteira e regrava so os ultimos 30 dias do hi
 Agende no Gaio para rodar depois das 08h (o GitHub publica por volta das 07h).
 """
 import io, sys, subprocess, traceback, datetime as dt
-import numpy as np, pandas as pd, requests
+import pandas as pd, requests
 
 try:                                            # leitor de Parquet; instala se o Gaio nao tiver
     import pyarrow  # noqa: F401
@@ -23,7 +21,6 @@ except ImportError:
 TOKEN = "COLE_AQUI_O_TOKEN_DO_GITHUB"      # fine-grained token: so o repo clima, permissao Contents = Read
 REPO = "luan238/clima"
 T_MUN, T_HIST, T_PREV = "clima_c1_municipios", "clima_c2_historico", "clima_c3_previsao"
-T_PACK = "clima_c4_hist_anual"   # 1 linha por municipio (ou media UF/BR) por ano: o painel busca em 1 consulta
 LOTE = 500_000
 DIAS_RECENTES = 30
 MAX_MINUTOS = 25          # para antes do limite de tempo do Gaio; a proxima execucao continua de onde parou
@@ -105,44 +102,6 @@ def substituir(tabela, df):
     gravar(tabela, df)
 
 
-# ---------------------------------------------------------------- historico empacotado (painel rapido)
-def _texto_serie(grade):
-    """grade: array (linhas, dias) -> uma string por linha, valores com 1 casa, vazio = sem dado."""
-    s = np.char.mod("%.1f", np.nan_to_num(grade, nan=0.0))
-    s = np.where(np.isnan(grade), "", s)
-    return [",".join(l) for l in s]
-
-
-def empacotar(df, ano):
-    """df do ano (cod_ibge, uf, data, tmax, tmin, chuva) -> linhas (chave, uf, ano, dias, chuva, tmax, tmin)."""
-    df = df.copy()
-    df["data"] = pd.to_datetime(df["data"])
-    datas = pd.date_range(f"{ano}-01-01", df["data"].max())
-    partes = []
-
-    def bloco(g, chaves, ufs):
-        out = pd.DataFrame({"chave": chaves, "uf": ufs, "ano": str(ano), "dias": str(len(datas))})
-        for v in ("chuva", "tmax", "tmin"):
-            grade = g[v].unstack("data").reindex(index=chaves_idx(g), columns=datas).to_numpy(dtype=float)
-            out[v] = _texto_serie(grade)
-        return out
-
-    chaves_idx = lambda g: g.index.get_level_values(0).unique()
-    # municipios
-    g = df.set_index(["cod_ibge", "data"])[["chuva", "tmax", "tmin"]].astype(float)
-    cods = chaves_idx(g)
-    uf_cod = df.drop_duplicates("cod_ibge").set_index("cod_ibge")["uf"].reindex(cods)
-    partes.append(bloco(g, [str(c) for c in cods], list(uf_cod)))
-    # media de cada estado
-    g = df.groupby(["uf", "data"])[["chuva", "tmax", "tmin"]].mean()
-    ufs = list(chaves_idx(g))
-    partes.append(bloco(g, ["UF:" + u for u in ufs], ufs))
-    # media do Brasil
-    g = df.assign(k="BR").groupby(["k", "data"])[["chuva", "tmax", "tmin"]].mean()
-    partes.append(bloco(g, ["BR"], ["BR"]))
-    return pd.concat(partes, ignore_index=True)
-
-
 # ---------------------------------------------------------------- principal
 def contar(tabela):
     try:
@@ -218,29 +177,6 @@ def _executar():
         _sql(f"ALTER TABLE {T_HIST} DELETE WHERE data >= '{corte}' SETTINGS mutations_sync = 2")
         gravar(T_HIST, com_uf(df))
         print("historico recente:", len(df), "linhas desde", corte, flush=True)
-
-    # historico empacotado (o painel principal busca daqui: 1 consulta pequena por cidade/estado/Brasil)
-    if anos:
-        cont4 = {}
-        if existe(T_PACK):
-            c = bucket.query_df(f"SELECT ano, count() AS n FROM {T_PACK} GROUP BY ano")
-            cont4 = dict(zip(c["ano"].astype(str), pd.to_numeric(c["n"])))
-        esperado = len(mun) + mun["uf"].nunique() + 1
-        ano_atual = str(dt.date.today().year)
-        pendentes = []
-        for n in anos:
-            ano = n[10:14]
-            if ano != ano_atual and cont4.get(ano, 0) >= esperado:
-                continue
-            if (dt.datetime.now() - INICIO).total_seconds() > MAX_MINUTOS * 60:
-                pendentes.append(ano); continue
-            pacote = empacotar(com_uf(ler_parquet(hist[n])), int(ano))
-            if existe(T_PACK):
-                _sql(f"ALTER TABLE {T_PACK} DELETE WHERE ano = '{ano}' SETTINGS mutations_sync = 2")
-            gravar(T_PACK, pacote)
-            print(f"{T_PACK} {ano}: {len(pacote)} linhas", flush=True)
-        if pendentes:
-            print(f"[AVISO] {T_PACK} incompleta: faltam {pendentes}. Rode de novo para continuar.", flush=True)
 
     # previsao (troca inteira)
     a = arquivos("previsao")
