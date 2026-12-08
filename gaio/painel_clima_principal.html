@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel de Clima - Principal</title>
+
+  <!-- Bibliotecas Gráficas e de Ícones -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --laranja: #f58220;
+      --laranja-escuro: #e86c0b;
+      --laranja-claro: #fff3e9;
+      --verde: #159447;
+      --verde-claro: #eaf8ef;
+      --vermelho: #d64545;
+      --vermelho-claro: #fff0f0;
+      --azul: #14213d;
+      --azul-claro: #e0f2fe;
+      --azul-tema: #0ea5e9;
+      --texto-2: #647085;
+      --fundo: #f5f7fa;
+      --card: #ffffff;
+      --borda: #e1e6ed;
+      --sombra: 0 3px 14px rgba(20, 33, 61, 0.07);
+      --raio: 13px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0; min-height: 100%;
+      background: var(--fundo); color: var(--azul);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+
+    body { padding: 18px 22px 24px; }
+    button, select { font: inherit; }
+
+    .dashboard { width: 100%; max-width: 1780px; margin: 0 auto; }
+
+    /* Topo Corporativo */
+    .topo { display: flex; align-items: center; justify-content: space-between; margin: 0 3px 16px; }
+    .titulo-wrap { display: flex; align-items: center; gap: 13px; }
+    .titulo-icone {
+      width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center;
+      color: white; font-size: 22px; background: var(--laranja); box-shadow: 0 6px 16px rgba(245, 130, 32, 0.22);
+    }
+    h1 { margin: 0; font-size: 25px; line-height: 1.12; letter-spacing: -0.5px; }
+    .subtitulo { margin: 4px 0 0; color: var(--texto-2); font-size: 13px; }
+
+    /* Cards */
+    .card { background: var(--card); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+
+    /* Filtros dinâmicos */
+    .filtros { padding: 14px 16px; margin-bottom: 14px; }
+    .filtros-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    .campo { flex: 1; min-width: 130px; }
+    .campo label { display: block; margin: 0 0 5px 2px; font-size: 11px; color: #465166; font-weight: 600; white-space: nowrap; text-transform: uppercase; }
+    .campo select {
+      width: 100%; height: 38px; border: 1px solid #cfd6df; border-radius: 8px; background: #fff;
+      color: var(--azul); padding: 0 11px; outline: none; transition: border .18s, box-shadow .18s; font-size: 12px;
+    }
+    .campo select:focus { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(245, 130, 32, .12); }
+
+    /* KPIs */
+    .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 14px; }
+    .stat-card {
+      background: linear-gradient(180deg, #ffffff 0%, #f3f5f8 100%);
+      padding: 16px 10px 54px; min-height: 118px; position: relative; text-align: center;
+    }
+    .stat-valor { font-size: clamp(20px, 2vw, 28px); font-weight: 800; letter-spacing: -0.5px; color: #1a2440; line-height: 1.1; }
+    .stat-valor span { font-size: 13px; font-weight: 500; color: var(--texto-2); margin-left: 3px; }
+    .stat-icone { margin-top: 6px; font-size: 17px; color: var(--azul-tema); }
+    .stat-card.vermelho .stat-icone { color: var(--vermelho); }
+    .stat-card.verde .stat-icone { color: var(--verde); }
+    .stat-card.laranja .stat-icone { color: var(--laranja); }
+    .stat-label {
+      position: absolute; left: 8px; right: 8px; bottom: 8px;
+      background: var(--azul); color: #fff; font-size: 10.5px; font-weight: 700;
+      letter-spacing: .3px; text-transform: uppercase; line-height: 1.35;
+      border-radius: 10px; padding: 7px 4px;
+    }
+
+    /* Grid Mapas e Gráficos */
+    .dois-mapas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .grafico-card { padding: 15px 17px 12px; display: flex; flex-direction: column; min-height: 370px; }
+    .card-cabecalho { display: flex; justify-content: flex-start; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .card-titulo { margin: 0; font-size: 15px; letter-spacing: -0.2px; text-transform: uppercase; color: var(--azul); }
+
+    /* MAPAS PUBLICOS */
+    .mapa-wrap {
+      width: 100%; min-height: 380px; max-height: 560px; border-radius: 8px; border: 1px solid var(--borda);
+      background-color: var(--fundo); overflow: hidden;
+      z-index: 1; position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    .mapa-imagem { width: 100%; max-height: 560px; object-fit: contain; display: block; }
+    .mapa-loading {
+      position: absolute; inset: 0; z-index: 1000; background: rgba(245, 247, 250, 0.92);
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-size: 12.5px; font-weight: 600; color: var(--texto-2); border-radius: 8px; padding: 20px;
+      gap: 8px; flex-direction: column;
+    }
+    .mapa-loading i { font-size: 20px; color: var(--laranja); }
+    .mapa-loading.erro { color: var(--vermelho); }
+    .mapa-loading.erro i { color: var(--vermelho); }
+    .mapa-loading[hidden] { display: none; }
+
+    /* Botões de alternância 7/15 dias do mapa de previsão */
+    .filtro-previsao-dias { display: flex; gap: 6px; }
+    .btn-previsao {
+      border: 1px solid #cfd6df; background: #fff; color: var(--azul);
+      border-radius: 8px; padding: 7px 13px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: background .15s, border-color .15s, color .15s;
+    }
+    .btn-previsao:hover { border-color: var(--laranja); }
+    .btn-previsao.ativo { background: var(--laranja); border-color: var(--laranja); color: #fff; }
+
+    .chart-container { position: relative; flex: 1; min-height: 330px; width: 100%; }
+    .chart-full-container { position: relative; height: 380px; width: 100%; }
+
+    @media (max-width: 1180px) {
+      .dois-mapas { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="dashboard">
+    <header class="topo">
+      <div class="titulo-wrap">
+        <div class="titulo-icone"><i class="fa-solid fa-cloud-sun-rain"></i></div>
+        <div>
+          <h1>Painel de Clima</h1>
+          <p class="subtitulo">Acompanhamento Pluviométrico e Condições Meteorológicas · histórico CPTEC/INPE desde 2010</p>
+        </div>
+      </div>
+      <!-- Indicador de Carregamento baseado no seu painel de Export Sales -->
+      <div class="data-base" style="color: #47536a; font-size: 13px; display: flex; gap: 8px; align-items: center;">
+        <i class="fa-solid fa-database" style="color: var(--laranja);"></i>
+        <span id="dataBase" style="font-weight: 600;">Conectando...</span>
+      </div>
+    </header>
+
+    <!-- Filtros Inteligentes -->
+    <section class="card filtros">
+      <div class="filtros-grid">
+        <div class="campo"><label>Produto</label><select id="filtroProduto"></select></div>
+
+        <!-- Safra só aparece se Soja ou Milho -->
+        <div class="campo" id="wrapFiltroSafra" style="display: none;">
+          <label>Safra</label><select id="filtroSafra"></select>
+        </div>
+
+        <!-- Ano/Mes só aparece para Consultoria -->
+        <div class="campo" id="wrapFiltroAno"><label>Ano</label><select id="filtroAno"></select></div>
+        <div class="campo" id="wrapFiltroMes"><label>Mês</label><select id="filtroMes"><option value="Todos">Todos</option></select></div>
+
+        <div class="campo"><label>Estado</label><select id="filtroEstado"><option value="Todos">Todos</option></select></div>
+        <div class="campo"><label>Cidade</label><select id="filtroCidade"><option value="Todos">Todos</option></select></div>
+      </div>
+    </section>
+
+    <!-- KPIs -->
+    <section class="kpis">
+      <article class="card stat-card">
+        <div class="stat-valor" id="kpiChuva">0,0<span>mm</span></div>
+        <div class="stat-icone"><i class="fa-solid fa-droplet"></i></div>
+        <div class="stat-label">Média de Chuva<br>por Dia (mm)</div>
+      </article>
+      <article class="card stat-card vermelho">
+        <div class="stat-valor" id="kpiTmax">0,0<span>°C</span></div>
+        <div class="stat-icone"><i class="fa-solid fa-temperature-arrow-up"></i></div>
+        <div class="stat-label">Temperatura<br>Máxima (°C)</div>
+      </article>
+      <article class="card stat-card">
+        <div class="stat-valor" id="kpiTmin">0,0<span>°C</span></div>
+        <div class="stat-icone"><i class="fa-solid fa-temperature-arrow-down"></i></div>
+        <div class="stat-label">Temperatura<br>Mínima (°C)</div>
+      </article>
+      <article class="card stat-card">
+        <div class="stat-valor" id="kpiVento">0,0<span>km/h</span></div>
+        <div class="stat-icone"><i class="fa-solid fa-wind"></i></div>
+        <div class="stat-label">Velocidade Média<br>do Vento (km/h)</div>
+      </article>
+      <article class="card stat-card">
+        <div class="stat-valor" id="kpiUmidade">0,0<span>%</span></div>
+        <div class="stat-icone"><i class="fa-solid fa-droplet"></i></div>
+        <div class="stat-label">Umidade<br>Atmosférica (%)</div>
+      </article>
+      <article class="card stat-card laranja">
+        <div class="stat-valor" id="kpiDiasChuva">0</div>
+        <div class="stat-icone"><i class="fa-solid fa-calendar-days"></i></div>
+        <div class="stat-label">Dias de Chuva<br>no Período</div>
+      </article>
+    </section>
+
+    <section class="card grafico-card" style="margin-bottom: 14px;">
+      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPrecipitacaoAcumulada">Precipitação Acumulada [mm]</h2></div>
+      <div class="chart-full-container"><canvas id="graficoPrecipitacaoAcumulada"></canvas></div>
+    </section>
+
+    <section class="card grafico-card" style="margin-bottom: 14px;">
+      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPerfilMensal">Perfil Mensal da Curva de Chuvas (mm)</h2></div>
+      <div class="chart-full-container"><canvas id="graficoPerfilMensal"></canvas></div>
+    </section>
+
+    <section class="card grafico-card" style="margin-bottom: 14px;">
+      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPerfilMensalDias">Perfil Mensal Apenas Dias com Chuva (mm)</h2></div>
+      <div class="chart-full-container"><canvas id="graficoPerfilMensalDiasComChuva"></canvas></div>
+    </section>
+
+    <section class="dois-mapas">
+      <article class="card grafico-card" style="margin-bottom: 0;">
+        <div class="card-cabecalho">
+          <i class="fa-solid fa-map" style="color: var(--laranja);"></i>
+          <h2 class="card-titulo" id="tituloMapaAcumulado">Precipitação Acumulada</h2>
+        </div>
+        <div class="mapa-wrap">
+          <img id="imgChuvaAtual" class="mapa-imagem" alt="Mapa de precipitação acumulada" />
+          <div class="mapa-loading" id="loadingChuvaAtual"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
+        </div>
+      </article>
+
+      <article class="card grafico-card" style="margin-bottom: 0;">
+        <div class="card-cabecalho">
+          <i class="fa-solid fa-chart-line" style="color: var(--laranja);"></i>
+          <h2 class="card-titulo" id="tituloMapaAnomalia">Anomalia de Chuva</h2>
+        </div>
+        <div class="mapa-wrap">
+          <img id="imgAnomalia" class="mapa-imagem" alt="Mapa de anomalia de precipitação" />
+          <div class="mapa-loading" id="loadingAnomalia"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
+        </div>
+      </article>
+    </section>
+    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE) · cobertura América do Sul · atualização automática, diária</p>
+
+    <section class="card grafico-card" style="margin-bottom: 14px;">
+      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-cloud-showers-heavy" style="color: var(--laranja);"></i>
+          <h2 class="card-titulo" id="tituloMapaPrevisao">Previsão de Chuva Acumulada — Próximos 7 dias</h2>
+        </div>
+        <div class="filtro-previsao-dias">
+          <button type="button" id="btnPrevisao7" class="btn-previsao ativo" data-dias="7">Próx. 7 dias</button>
+          <button type="button" id="btnPrevisao10" class="btn-previsao" data-dias="10">Próx. 10 dias</button>
+        </div>
+      </div>
+      <div class="mapa-wrap">
+        <img id="imgPrevisaoChuva" class="mapa-imagem" alt="Mapa de previsão de chuva acumulada" />
+        <div class="mapa-loading" id="loadingPrevisaoChuva"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
+      </div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE · modelo de previsão numérica · atualização diária</p>
+    </section>
+
+    <!-- Gráfico Comparativo: Título dinâmico Todas as Safras vs Todos os Anos -->
+    <section class="card grafico-card" style="margin-bottom: 14px;">
+      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloGraficoComparativo">Média Mensal de Chuvas [mm] — Todas as Safras</h2></div>
+      <div class="chart-container"><canvas id="graficoAnos"></canvas></div>
+    </section>
+
+    <section class="card grafico-card" style="margin-bottom: 14px;">
+      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloMensalStats">Média Mensal de Chuvas [mm]</h2></div>
+      <div class="chart-full-container"><canvas id="graficoMensalStats"></canvas></div>
+    </section>
+
+    <section class="card grafico-card">
+      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloDiario">Perfil Diário de Chuvas [mm]</h2></div>
+      <div class="chart-full-container"><canvas id="graficoDiarioStats"></canvas></div>
+    </section>
+
+  </main>
+
+  <script>
+    // =====================================================================================
+    // 1. VARIÁVEIS GERAIS
+    // =====================================================================================
+    let dadosBrutos = [];
+    let chartAnos = null, chartMensalStats = null, chartDiarioStats = null, chartPrecipitacaoAcumulada = null;
+    let chartPerfilMensal = null, chartPerfilMensalDiasComChuva = null;
+
+    window.redesenharApenasMes = false;
+
+    const fmtNum = function(val) { return Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+    const fmtNumTooltip = function(val) { return Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+    // Limite máximo fixo da API Gaio por cada Promise disparada
+    const LIMITE = 9999;
+
+    // A safra/ano selecionado no filtro é sempre a linha PRETA nos gráficos que comparam
+    // várias safras/anos ao mesmo tempo (Comparativo e Precipitação Acumulada) — as demais
+    // usam essa paleta, em ordem, pulando a posição de quem está selecionado.
+    const COR_LINHA_SELECIONADA = '#14213d';
+    const PALETA_GRUPOS = ['#3b82f6', '#22c55e', '#f97316', '#eab308', '#a855f7', '#ec4899', '#14b8a6', '#6366f1', '#dc2626', '#0891b2'];
+
+    const COLUNAS = [
+      "PRODUTO", "ANO", "MES_NUM", "MES", "CIDADE", "ESTADO", "DATA",
+      "Chuva_mm_", "Temperatura_Maxima_C_", "Temperatura_Minima_C_",
+      "Vento_Velocidade_km_h_", "Umidade_Media", "safra"
+    ];
+
+    const interacaoTooltipLinhas = {
+      interaction: { mode: 'index', intersect: false },
+      hover: { mode: 'index', intersect: false },
+      tooltipCallbacks: { label: function(context) { return context.dataset.label + ': ' + fmtNumTooltip(context.parsed.y) + ' mm'; } }
+    };
+
+    try {
+      if (typeof Chart !== 'undefined') {
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.color = '#465166';
+        if (typeof ChartDataLabels !== 'undefined' && typeof Chart.register === 'function') {
+          Chart.register(ChartDataLabels);
+          Chart.defaults.set('plugins.datalabels', { display: false });
+        }
+      }
+    } catch (e) { }
+
+    function preencherSelect(id, valores, padraoTodos) {
+      const sel = document.getElementById(id);
+      const valAtual = sel.value;
+      sel.innerHTML = padraoTodos ? '<option value="Todos">Todos</option>' : '';
+      valores.forEach(function(v) { sel.innerHTML += '<option value="' + v + '">' + v + '</option>'; });
+      if (valAtual && Array.from(sel.options).some(function(o) { return o.value === String(valAtual); })) {
+        sel.value = String(valAtual);
+      }
+    }
+
+    function atualizarVisibilidadeFiltros() {
+      const prod = document.getElementById('filtroProduto').value;
+      const wSafra = document.getElementById('wrapFiltroSafra');
+      const wAno = document.getElementById('wrapFiltroAno');
+      const wMes = document.getElementById('wrapFiltroMes');
+
+      if (prod === 'SOJA' || prod === 'MILHO') {
+        wSafra.style.display = 'block';
+        wAno.style.display = 'none';
+        wMes.style.display = 'none';
+      } else {
+        wSafra.style.display = 'none';
+        wAno.style.display = 'block';
+        wMes.style.display = 'block';
+      }
+    }
+
+    // Regras de Negócio e Eixos
+    function descobrirSafraAtual(produto) {
+      const dataHoje = new Date();
+      const mes = dataHoje.getMonth() + 1; // 1 a 12
+      const ano = dataHoje.getFullYear();
+
+      if (produto === 'SOJA') return mes >= 9 ? `${ano}/${ano+1}` : `${ano-1}/${ano}`;
+      if (produto === 'MILHO') return mes >= 3 ? `${ano}/${ano+1}` : `${ano-1}/${ano}`;
+      return "";
+    }
+
+    function obterEixoMeses(produto) {
+      if (produto === 'SOJA') return [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
+      if (produto === 'MILHO') return [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2];
+      return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    }
+
+    // =====================================================================================
+    // MOTOR DE DADOS — HISTÓRICO CPTEC (MERGE + SAMeT) GRAVADO PELO PYTHON NO GAIO
+    //
+    // Tabelas: clima_c1_municipios (codigo_ibge, nome, uf) e clima_c2_historico
+    // (cod_ibge, uf, data, tmax, tmin, chuva — todas em texto), com os 5.571 municípios desde 2010.
+    // A base inteira (~34 milhões de linhas) não cabe no navegador, então cada seleção busca só o
+    // que precisa, sempre com UM único filter() por consulta:
+    //   - Cidade escolhida: a série diária daquele município (~6 mil linhas, paginado).
+    //   - Só Estado: a MÉDIA dos municípios do estado por dia (agregada no próprio Gaio).
+    //   - Estado e Cidade "Todos": a MÉDIA do Brasil por dia.
+    // Produto (Soja/Milho/Consultoria) define só o calendário (safra ou ano civil), como antes.
+    // Vento e umidade não existem no CPTEC: esses dois cards mostram "–".
+    // =====================================================================================
+    const T_MUN = 'clima_c1_municipios';
+    const T_HIST = 'clima_c2_historico';
+    const PRODUTOS_CONHECIDOS = ['SOJA', 'MILHO', 'CONSULTORIA'];
+    const NOMES_UF = {AC:'Acre',AL:'Alagoas',AP:'Amapá',AM:'Amazonas',BA:'Bahia',CE:'Ceará',DF:'Distrito Federal',ES:'Espírito Santo',GO:'Goiás',MA:'Maranhão',MT:'Mato Grosso',MS:'Mato Grosso do Sul',MG:'Minas Gerais',PA:'Pará',PB:'Paraíba',PR:'Paraná',PE:'Pernambuco',PI:'Piauí',RJ:'Rio de Janeiro',RN:'Rio Grande do Norte',RS:'Rio Grande do Sul',RO:'Rondônia',RR:'Roraima',SC:'Santa Catarina',SP:'São Paulo',SE:'Sergipe',TO:'Tocantins'};
+
+    let municipios = [];          // {cod, nome, uf}
+    let serieAtual = [];          // linhas cruas da seleção atual: {DATA, chuva, tmax, tmin}
+    const cacheSeries = {};       // chave da seleção -> linhas cruas (só nesta aba)
+    let rotuloLocal = 'Brasil';
+
+    async function buscarTodasPaginas(buscarPagina) {
+      const todas = [];
+      for (let pagina = 0; pagina < 300; pagina++) {
+        let linhas;
+        try { linhas = await buscarPagina(pagina * LIMITE); }
+        catch (e) { console.error(`Falha ao paginar (offset ${pagina * LIMITE}):`, e); throw e; }
+        if (!linhas || !linhas.length) break;
+        todas.push(...linhas);
+        if (linhas.length < LIMITE) break;
+      }
+      return todas;
+    }
+    const comoLista = function(r) { return Array.isArray(r) ? r : (r && Array.isArray(r.data) ? r.data : []); };
+    const num = function(v) { const x = parseFloat(v); return isFinite(x) ? x : null; };
+
+    async function carregarMunicipios() {
+      const linhas = await buscarTodasPaginas(async function(off) {
+        return comoLista(await context.query.select(["codigo_ibge", "nome", "uf"]).from(T_MUN).limit(LIMITE).offset(off).run());
+      });
+      municipios = linhas.map(function(r) { return { cod: String(r.codigo_ibge), nome: String(r.nome || '').trim(), uf: String(r.uf || '').trim() }; })
+        .filter(function(m) { return m.cod && m.uf; })
+        .sort(function(a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
+    }
+
+    function preencherEstados() {
+      const ufs = [...new Set(municipios.map(function(m) { return m.uf; }))].sort();
+      const sel = document.getElementById('filtroEstado');
+      sel.innerHTML = '<option value="Todos">Todos (Brasil)</option>' + ufs.map(function(u) { return '<option value="' + u + '">' + u + ' — ' + (NOMES_UF[u] || u) + '</option>'; }).join('');
+    }
+
+    function preencherCidades() {
+      const uf = document.getElementById('filtroEstado').value;
+      const sel = document.getElementById('filtroCidade');
+      if (uf === 'Todos') { sel.innerHTML = '<option value="Todos">Todos (escolha um estado)</option>'; return; }
+      sel.innerHTML = '<option value="Todos">Todos (média do estado)</option>' +
+        municipios.filter(function(m) { return m.uf === uf; }).map(function(m) { return '<option value="' + m.cod + '">' + m.nome + '</option>'; }).join('');
+    }
+
+    async function buscarSerie(uf, cod) {
+      const chave = cod !== 'Todos' ? 'c:' + cod : (uf !== 'Todos' ? 'u:' + uf : 'br');
+      if (cacheSeries[chave]) return cacheSeries[chave];
+      let linhas;
+      if (cod !== 'Todos') {
+        linhas = await buscarTodasPaginas(async function(off) {
+          return comoLista(await context.query.select(["data", "chuva", "tmax", "tmin"]).from(T_HIST)
+            .filter("cod_ibge", "eq", String(cod)).limit(LIMITE).offset(off).run());
+        });
+      } else {
+        const colunas = ["data", "avg(toFloat64OrNull(chuva)) as chuva", "avg(toFloat64OrNull(tmax)) as tmax", "avg(toFloat64OrNull(tmin)) as tmin"];
+        linhas = await buscarTodasPaginas(async function(off) {
+          let q = context.query.select(colunas).from(T_HIST);
+          if (uf !== 'Todos') q = q.filter("uf", "eq", uf);
+          return comoLista(await q.groupBy(["data"]).limit(LIMITE).offset(off).run());
+        });
+      }
+      const pega = function(r, k) { return r[k] !== undefined ? r[k] : r['avg(toFloat64OrNull(' + k + '))']; };
+      const serie = linhas.map(function(r) {
+        return { DATA: String(r.data || '').slice(0, 10), chuva: num(pega(r, 'chuva')), tmax: num(pega(r, 'tmax')), tmin: num(pega(r, 'tmin')) };
+      }).filter(function(r) { return /^\d{4}-\d{2}-\d{2}$/.test(r.DATA); })
+        .sort(function(a, b) { return a.DATA < b.DATA ? -1 : 1; });
+      cacheSeries[chave] = serie;
+      return serie;
+    }
+
+    function safraDaData(produto, ano, mes) {
+      if (produto === 'SOJA') return mes >= 9 ? `${ano}/${ano + 1}` : `${ano - 1}/${ano}`;
+      if (produto === 'MILHO') return mes >= 3 ? `${ano}/${ano + 1}` : `${ano - 1}/${ano}`;
+      return '';
+    }
+
+    // Converte a série no MESMO formato de linha que o painel sempre usou, para que todas as
+    // análises e gráficos abaixo continuem iguais.
+    function montarDadosBrutos() {
+      const fProd = document.getElementById('filtroProduto').value;
+      const fEst = document.getElementById('filtroEstado').value;
+      const fCid = document.getElementById('filtroCidade').value;
+      const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      dadosBrutos = serieAtual.map(function(r) {
+        const ano = +r.DATA.slice(0, 4), mes = +r.DATA.slice(5, 7);
+        return {
+          PRODUTO: fProd, ANO: ano, MES_NUM: mes, MES: nomesMeses[mes - 1],
+          CIDADE: fCid, ESTADO: fEst, DATA: r.DATA,
+          Chuva_mm_: r.chuva == null ? 0 : Math.max(0, r.chuva),
+          Temperatura_Maxima_C_: r.tmax == null ? 0 : r.tmax,
+          Temperatura_Minima_C_: r.tmin == null ? 0 : r.tmin,
+          Vento_Velocidade_km_h_: 0, Umidade_Media: 0,
+          safra: safraDaData(fProd, ano, mes)
+        };
+      });
+    }
+
+    function textoStatusDados() {
+      const dias = dadosBrutos.length;
+      const ini = dias ? dadosBrutos[0].DATA.split('-').reverse().join('/') : '';
+      const fim = dias ? dadosBrutos[dias - 1].DATA.split('-').reverse().join('/') : '';
+      return `<i class="fa-solid fa-check-circle" style="color:var(--verde);"></i> ${rotuloLocal} · ${dias.toLocaleString('pt-BR')} dias (${ini} a ${fim}) · CPTEC`;
+    }
+
+    async function carregarSelecao() {
+      const fEst = document.getElementById('filtroEstado').value;
+      const fCid = document.getElementById('filtroCidade').value;
+      const m = municipios.find(function(x) { return x.cod === fCid; });
+      rotuloLocal = fCid !== 'Todos' && m ? `${m.nome}/${m.uf}` : (fEst !== 'Todos' ? `Média ${fEst}` : 'Média Brasil');
+      document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Carregando ${rotuloLocal}...`;
+      try {
+        serieAtual = await buscarSerie(fEst, fCid);
+        montarDadosBrutos();
+        document.getElementById('dataBase').innerHTML = dadosBrutos.length ? textoStatusDados()
+          : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Sem histórico para ${rotuloLocal}`;
+      } catch (e) {
+        serieAtual = []; dadosBrutos = [];
+        document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> Erro ao consultar ${rotuloLocal} (marque ${T_MUN} e ${T_HIST} no Context)`;
+      }
+    }
+
+    // preservar = true mantém a safra/ano/mês escolhidos (troca de cidade/estado);
+    // false volta para a safra/ano atuais (abertura e troca de produto), como antes.
+    function inicializarPainelComDadosInteligentes(preservar) {
+      const fProd = document.getElementById('filtroProduto').value;
+      const selSafra = document.getElementById('filtroSafra'), selAno = document.getElementById('filtroAno'), selMes = document.getElementById('filtroMes');
+      const antes = { safra: selSafra.value, ano: selAno.value, mes: selMes.value };
+
+      let safrasUnicas = [...new Set(dadosBrutos.map(function(d) { return d.safra; }).filter(Boolean))].sort().reverse();
+      const safraTeorica = descobrirSafraAtual(fProd);
+      if (safraTeorica !== "" && !safrasUnicas.includes(safraTeorica)) safrasUnicas.unshift(safraTeorica);
+      safrasUnicas.sort().reverse();
+      preencherSelect('filtroSafra', safrasUnicas, false);
+      if (preservar && safrasUnicas.includes(antes.safra)) selSafra.value = antes.safra;
+      else if (safrasUnicas.includes(safraTeorica)) selSafra.value = safraTeorica;
+      else if (safrasUnicas.length > 0) selSafra.value = safrasUnicas[0];
+
+      const dataAtual = new Date();
+      const anoRelogio = dataAtual.getFullYear();
+      const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      const mesRelogio = nomesMeses[dataAtual.getMonth()];
+
+      let anosValidos = [...new Set(dadosBrutos.map(function(d) { return d.ANO; }))].sort().reverse();
+      if (!anosValidos.includes(anoRelogio)) anosValidos.unshift(anoRelogio);
+      preencherSelect('filtroAno', anosValidos, false);
+      selAno.value = (preservar && anosValidos.map(String).includes(antes.ano)) ? antes.ano : anoRelogio;
+
+      preencherSelect('filtroMes', nomesMeses, true);
+      selMes.value = (preservar && antes.mes) ? antes.mes : mesRelogio;
+
+      window.redesenharApenasMes = false;
+      aplicarFiltros();
+    }
+
+    // =====================================================================================
+    // =====================================================================================
+    // CÁLCULOS E GRÁFICOS
+    // =====================================================================================
+    function contarDiasDeChuva(dados) {
+      const porData = {};
+      dados.forEach(function(d) {
+        if (!porData[d.DATA]) porData[d.DATA] = { soma: 0, count: 0 };
+        porData[d.DATA].soma += Number(d.Chuva_mm_);
+        porData[d.DATA].count += 1;
+      });
+      return Object.values(porData).filter(function(v) { return (v.soma / (v.count || 1)) > 0; }).length;
+    }
+
+    function atualizarKPIs(dadosAnoAtual, dadosContextoGeral) {
+      if(dadosAnoAtual.length === 0) {
+        document.getElementById('kpiChuva').innerHTML = '0,0<span>mm</span>';
+        document.getElementById('kpiTmax').innerHTML = '0,0<span>°C</span>';
+        document.getElementById('kpiTmin').innerHTML = '0,0<span>°C</span>';
+        document.getElementById('kpiVento').innerHTML = '–<span>km/h</span>';
+        document.getElementById('kpiUmidade').innerHTML = '–<span>%</span>';
+        document.getElementById('kpiDiasChuva').innerText = contarDiasDeChuva(dadosContextoGeral || []);
+        return;
+      }
+      const avg = function(campo) { return dadosAnoAtual.reduce(function(acc, curr) { return acc + Number(curr[campo]); }, 0) / dadosAnoAtual.length; };
+      const diasNoConjunto = new Set(dadosAnoAtual.map(function(d) { return d.DATA; })).size || 1;
+      const totalChuva = dadosAnoAtual.reduce(function(acc, curr) { return acc + Number(curr.Chuva_mm_); }, 0) / (new Set(dadosAnoAtual.map(function(d) { return d.CIDADE; })).size || 1);
+
+      document.getElementById('kpiChuva').innerHTML = fmtNum(totalChuva / diasNoConjunto) + '<span>mm</span>';
+      document.getElementById('kpiTmax').innerHTML = fmtNum(avg('Temperatura_Maxima_C_')) + '<span>°C</span>';
+      document.getElementById('kpiTmin').innerHTML = fmtNum(avg('Temperatura_Minima_C_')) + '<span>°C</span>';
+      document.getElementById('kpiVento').innerHTML = '–<span>km/h</span>';   // CPTEC não tem vento
+      document.getElementById('kpiUmidade').innerHTML = '–<span>%</span>';     // CPTEC não tem umidade
+      document.getElementById('kpiDiasChuva').innerText = contarDiasDeChuva(dadosContextoGeral || dadosAnoAtual);
+    }
+
+    function calcularPerfilMensal(dados, fProd) {
+      const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      const meses = [], totais = [], mediaPorDiaCalendario = [], mediaPorDiaComChuva = [];
+
+      const eixo = obterEixoMeses(fProd);
+
+      for (let i = 0; i < eixo.length; i++) {
+        let m = eixo[i];
+        const recs = dados.filter(function(d) { return d.MES_NUM === m; });
+
+        const numCidades = new Set(recs.map(function(r) { return r.CIDADE; })).size || 1;
+        const total = recs.reduce(function(s, d) { return s + Number(d.Chuva_mm_); }, 0) / numCidades;
+
+        let diasNoMes = 30;
+        if(recs.length > 0) diasNoMes = new Date(recs[0].ANO, m, 0).getDate();
+
+        const porData = {};
+        recs.forEach(function(d) {
+          if (!porData[d.DATA]) porData[d.DATA] = { soma: 0, count: 0 };
+          porData[d.DATA].soma += Number(d.Chuva_mm_);
+          porData[d.DATA].count += 1;
+        });
+        const diasComChuva = Object.values(porData).filter(function(v) { return (v.soma / (v.count || 1)) > 0; }).length;
+
+        meses.push(nomesMeses[m - 1]);
+        totais.push(total);
+        mediaPorDiaCalendario.push(total / diasNoMes);
+        mediaPorDiaComChuva.push(diasComChuva > 0 ? total / diasComChuva : 0);
+      }
+      return { meses, totais, mediaPorDiaCalendario, mediaPorDiaComChuva };
+    }
+
+    function montarConfigPerfilMensal(labels, totais, medias, labelLinha) {
+      return {
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              type: 'bar', label: 'Total Chuva (mm)', data: totais,
+              backgroundColor: '#f58220', borderRadius: 4, yAxisID: 'y', order: 2,
+              datalabels: { display: true, color: '#ffffff', anchor: 'center', align: 'center', font: { weight: 'bold', size: 11 }, formatter: function(v) { return Math.round(v); } }
+            },
+            {
+              type: 'line', label: labelLinha, data: medias,
+              borderColor: '#b9c0cc', backgroundColor: '#b9c0cc', borderWidth: 2,
+              pointBackgroundColor: '#ffffff', pointBorderColor: '#b9c0cc', pointBorderWidth: 2, pointRadius: 4,
+              tension: 0.35, yAxisID: 'y1', order: 1,
+              datalabels: { display: true, color: '#3a4256', anchor: 'end', align: 'top', font: { weight: 'bold', size: 10.5 }, formatter: function(v) { return fmtNum(v); } }
+            }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+            tooltip: { callbacks: { label: function(context) { return context.dataset.label + ': ' + fmtNumTooltip(context.parsed.y) + ' mm'; } } },
+            datalabels: { display: true }
+          },
+          scales: {
+            x: { grid: { display: false }, title: { display: true, text: 'MESES', font: { size: 11, weight: 'bold' } } },
+            y: { position: 'left', beginAtZero: true, grid: { color: '#e2e8f0' } },
+            y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } }
+          }
+        }
+      };
+    }
+
+    function desenharGraficosPerfilMensal(dadosConjunto, fProd) {
+      const obj = calcularPerfilMensal(dadosConjunto, fProd);
+      const ctx1 = document.getElementById('graficoPerfilMensal').getContext('2d');
+      if (chartPerfilMensal) chartPerfilMensal.destroy();
+      chartPerfilMensal = new Chart(ctx1, montarConfigPerfilMensal(obj.meses, obj.totais, obj.mediaPorDiaCalendario, 'Média Chuva Diária'));
+
+      const ctx2 = document.getElementById('graficoPerfilMensalDiasComChuva').getContext('2d');
+      if (chartPerfilMensalDiasComChuva) chartPerfilMensalDiasComChuva.destroy();
+      chartPerfilMensalDiasComChuva = new Chart(ctx2, montarConfigPerfilMensal(obj.meses, obj.totais, obj.mediaPorDiaComChuva, 'Média nos Dias com Chuva'));
+    }
+
+    function desenharGraficoComparativo(baseCompleta, isModoSafra, fProd, grupoSelecionado) {
+      document.getElementById('tituloGraficoComparativo').innerText = isModoSafra ? 'Média Mensal de Chuvas [mm] — Todas as Safras' : 'Média Mensal de Chuvas [mm] — Todos os Anos';
+
+      let grupos = [];
+      if (isModoSafra) {
+        grupos = [...new Set(baseCompleta.map(d => d.safra))]
+                 .filter(s => s && s !== 'null' && s !== 'undefined').sort(); // 2014/2015 já saiu em dadosBrutos
+      } else {
+        grupos = [...new Set(baseCompleta.map(d => d.ANO))].filter(a => a).sort();
+      }
+
+      const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      const eixo = obterEixoMeses(fProd);
+      const mesesLabels = eixo.map(m => nomesMeses[m - 1]);
+
+      let proximaCor = 0;
+      const datasets = grupos.map(function(grupo) {
+        let dataMeses = eixo.map(function(m) {
+          let recs = baseCompleta.filter(function(d) {
+            let condGrupo = isModoSafra ? (d.safra === grupo) : (d.ANO === grupo);
+            return condGrupo && d.MES_NUM === m;
+          });
+          if (recs.length === 0) return null;
+          return recs.reduce((sum, d) => sum + d.Chuva_mm_, 0) / (new Set(recs.map(r => r.CIDADE)).size || 1);
+        });
+
+        // A safra/ano SELECIONADO no filtro sempre vira a linha preta e vem por cima das
+        // outras — o resto usa as cores da paleta, em ordem, pulando a posição do selecionado.
+        const isSelecionado = String(grupo) === String(grupoSelecionado);
+        const cor = isSelecionado ? COR_LINHA_SELECIONADA : PALETA_GRUPOS[proximaCor++ % PALETA_GRUPOS.length];
+
+        return {
+          label: String(grupo), data: dataMeses, borderColor: cor,
+          backgroundColor: 'transparent', borderWidth: isSelecionado ? 3 : 2,
+          pointRadius: isSelecionado ? 4 : 3, tension: 0.4, spanGaps: true,
+          order: isSelecionado ? 0 : 1
+        };
+      });
+
+      const ctx = document.getElementById('graficoAnos').getContext('2d');
+      if (chartAnos) chartAnos.destroy();
+      chartAnos = new Chart(ctx, {
+        type: 'line', data: { labels: mesesLabels, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: {size:10} } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
+          scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
+        }
+      });
+    }
+
+    // Precipitação Acumulada: mesma lógica de agrupamento do gráfico Comparativo (uma linha
+    // por safra ou por ano), só que em vez do total daquele mês isolado, cada ponto é a SOMA
+    // corrida (acumulada) desde o início do eixo até aquele mês. Assim que faltar dado real
+    // pra um mês (a safra/ano ainda não chegou lá), a linha simplesmente para — não some pra
+    // zero nem congela num platô que pareça "fim de temporada" sem ser.
+    function desenharGraficoPrecipitacaoAcumulada(baseCompleta, isModoSafra, fProd, grupoSelecionado) {
+      document.getElementById('tituloPrecipitacaoAcumulada').innerText =
+        'Precipitação Acumulada [mm]' + (isModoSafra ? ' — Todas as Safras' : ' — Todos os Anos');
+
+      let grupos = [];
+      if (isModoSafra) {
+        grupos = [...new Set(baseCompleta.map(d => d.safra))]
+                 .filter(s => s && s !== 'null' && s !== 'undefined').sort(); // 2014/2015 já saiu em dadosBrutos
+      } else {
+        grupos = [...new Set(baseCompleta.map(d => d.ANO))].filter(a => a).sort();
+      }
+
+      const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      const eixo = obterEixoMeses(fProd);
+      const mesesLabels = eixo.map(m => nomesMeses[m - 1]);
+
+      let proximaCor = 0;
+      const datasets = grupos.map(function(grupo) {
+        let acumulado = 0;
+        let dataMeses = eixo.map(function(m) {
+          let recs = baseCompleta.filter(function(d) {
+            let condGrupo = isModoSafra ? (d.safra === grupo) : (d.ANO === grupo);
+            return condGrupo && d.MES_NUM === m;
+          });
+          if (recs.length === 0) return null; // ainda sem dado real pra esse mês — a linha para aqui
+          const mediaDoMes = recs.reduce((sum, d) => sum + d.Chuva_mm_, 0) / (new Set(recs.map(r => r.CIDADE)).size || 1);
+          acumulado += mediaDoMes;
+          return acumulado;
+        });
+
+        // Mesma regra do gráfico Comparativo: a safra/ano selecionado no filtro é sempre a
+        // linha preta, desenhada por cima das demais.
+        const isSelecionado = String(grupo) === String(grupoSelecionado);
+        const cor = isSelecionado ? COR_LINHA_SELECIONADA : PALETA_GRUPOS[proximaCor++ % PALETA_GRUPOS.length];
+
+        return {
+          label: String(grupo), data: dataMeses, borderColor: cor,
+          backgroundColor: 'transparent', borderWidth: isSelecionado ? 3 : 2,
+          pointRadius: isSelecionado ? 4 : 3, tension: 0.2, spanGaps: false,
+          order: isSelecionado ? 0 : 1
+        };
+      });
+
+      const ctx = document.getElementById('graficoPrecipitacaoAcumulada').getContext('2d');
+      if (chartPrecipitacaoAcumulada) chartPrecipitacaoAcumulada.destroy();
+      chartPrecipitacaoAcumulada = new Chart(ctx, {
+        type: 'line', data: { labels: mesesLabels, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: {size:10} } },
+            tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { grid: { color: '#e2e8f0' }, title: { display: true, text: 'mm acumulados', font: { size: 11, weight: 'bold' } } }
+          }
+        }
+      });
+    }
+
+    function decSafra(safraStr, dec) {
+      let p = safraStr.split('/');
+      if(p.length !== 2) return safraStr;
+      return `${parseInt(p[0])-dec}/${parseInt(p[1])-dec}`;
+    }
+
+    function desenharGraficoMensalStats(baseCompleta, anoReferencia, safraReferencia, isModoSafra, fProd) {
+      const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      const eixo = obterEixoMeses(fProd);
+      const mesesLabels = eixo.map(m => nomesMeses[m - 1]);
+
+      let dataMin = [], dataMax = [], dataAvg = [], dataAnt = [], dataAtual = [];
+
+      for(let i = 0; i < eixo.length; i++) {
+        let m = eixo[i];
+        let avgMes = function(offset) {
+          let recs = baseCompleta.filter(function(d) {
+             let condGrupo = isModoSafra ? (d.safra === decSafra(safraReferencia, offset)) : (d.ANO === (anoReferencia - offset));
+             return condGrupo && d.MES_NUM === m;
+          });
+          // null (não zero) quando não há dado real pra esse mês — assim a linha "atual" só
+          // desenha até onde a safra/ano já tem dado de verdade, em vez de cair pra 0 e seguir
+          // reta até o fim do eixo X.
+          if(!recs.length) return null;
+          return recs.reduce((s,d) => s + d.Chuva_mm_, 0) / (new Set(recs.map(r => r.CIDADE)).size || 1);
+        };
+
+        dataAtual.push(avgMes(0));
+        dataAnt.push(avgMes(1));
+
+        let histTotais = [];
+        for(let offset = 1; offset <= 5; offset++) {
+          let val = avgMes(offset);
+          if(val > 0) histTotais.push(val);
+        }
+
+        if(histTotais.length > 0) {
+          dataMin.push(Math.min.apply(null, histTotais));
+          dataMax.push(Math.max.apply(null, histTotais));
+          dataAvg.push(histTotais.reduce((a,b) => a+b, 0) / histTotais.length);
+        } else {
+          dataMin.push(0); dataMax.push(0); dataAvg.push(0);
+        }
+      }
+
+      // Rótulos das duas linhas de destaque acompanham o modo: em Safra (Soja/Milho) fala
+      // "Safra anterior/atual" (que é o que de fato está sendo comparado via decSafra acima),
+      // nunca "Ano anterior/atual" — isso só cabe no modo Ano/Mês (Consultoria).
+      const rotuloUnidade = isModoSafra ? 'safras' : 'anos';
+      const labelAtual = isModoSafra ? 'Safra atual' : 'Ano atual';
+      const labelAnterior = isModoSafra ? 'Safra anterior' : 'Ano anterior';
+
+      const ctx = document.getElementById('graficoMensalStats').getContext('2d');
+      if(chartMensalStats) chartMensalStats.destroy();
+      chartMensalStats = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: mesesLabels,
+          datasets: [
+            { label: `Mín (5 ${rotuloUnidade})`, data: dataMin, borderColor: '#f97316', borderWidth: 1, backgroundColor: 'transparent', pointRadius: 0, tension: 0.4, fill: false },
+            { label: `Máx (5 ${rotuloUnidade})`, data: dataMax, borderColor: '#84cc16', borderWidth: 1, backgroundColor: 'rgba(132, 204, 22, 0.15)', pointRadius: 0, tension: 0.4, fill: '-1' },
+            { label: `Média (5 ${rotuloUnidade})`, data: dataAvg, borderColor: '#3b82f6', borderWidth: 2, backgroundColor: 'transparent', pointRadius: 0, tension: 0.4 },
+            { label: labelAnterior, data: dataAnt, borderColor: '#eab308', borderWidth: 2, borderDash: [5, 5], backgroundColor: 'transparent', pointRadius: 3, tension: 0.4, spanGaps: false },
+            { label: labelAtual, data: dataAtual, borderColor: '#14213d', borderWidth: 2, backgroundColor: '#14213d', pointRadius: 3, tension: 0.4, spanGaps: false }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: {size:11} } } },
+          scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
+        }
+      });
+    }
+
+    function desenharGraficoDiario(baseCompleta, fAno, fMes, fSafra, isModoSafra) {
+      const ctx = document.getElementById('graficoDiarioStats').getContext('2d');
+      if (chartDiarioStats) { chartDiarioStats.destroy(); chartDiarioStats = null; }
+
+      if (isModoSafra) {
+        document.getElementById('tituloDiario').innerText = 'Perfil Diário de Chuvas [mm] — ' + fSafra;
+
+        let recsSafra = baseCompleta.filter(d => d.safra === fSafra && d.DATA);
+        let datasOrdenadas = [...new Set(recsSafra.map(d => d.DATA))].sort();
+
+        if (datasOrdenadas.length === 0) return;
+
+        let dadosTimeline = datasOrdenadas.map(dt => {
+          let rs = recsSafra.filter(r => r.DATA === dt);
+          return rs.reduce((sum, d) => sum + d.Chuva_mm_, 0) / (new Set(rs.map(r => r.CIDADE)).size || 1);
+        });
+
+        chartDiarioStats = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: datasOrdenadas,
+            datasets: [{ label: 'Chuva (mm)', data: dadosTimeline, backgroundColor: '#3b82f6', borderRadius: 3 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 20 } }, y: { grid: { color: '#e2e8f0' } } }
+          }
+        });
+
+      } else {
+        if (fMes === 'Todos') {
+          document.getElementById('tituloDiario').innerText = 'Perfil Diário de Chuvas [mm] - Selecione um Mês no Filtro acima';
+          return;
+        }
+
+        document.getElementById('tituloDiario').innerText = 'Perfil Diário de Chuvas [mm] - ' + fMes + '/' + fAno;
+
+        const mesesStr = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+        const mIndex = mesesStr.indexOf(fMes) + 1;
+        const dias = Array.from({length: 31}, (_, i) => String(i + 1).padStart(2, '0'));
+
+        let dMin = [], dMax = [], dAvg = [], dAnt = [], dAtual = [];
+
+        dias.forEach(diaNum => {
+          let avgDia = function(ano) {
+            let recs = baseCompleta.filter(d => d.ANO === ano && d.MES_NUM === mIndex && d.DATA.endsWith('-' + diaNum));
+            if(!recs.length) return 0;
+            return recs.reduce((s,d) => s + d.Chuva_mm_, 0) / (new Set(recs.map(r => r.CIDADE)).size || 1);
+          };
+
+          dAtual.push(avgDia(fAno)); dAnt.push(avgDia(fAno - 1));
+
+          let histVal = [];
+          for(let a = fAno - 5; a <= fAno - 1; a++) {
+            let val = avgDia(a); if(val > 0) histVal.push(val);
+          }
+
+          if(histVal.length > 0) {
+            dMin.push(Math.min(...histVal)); dMax.push(Math.max(...histVal));
+            dAvg.push(histVal.reduce((a,b) => a+b, 0) / histVal.length);
+          } else {
+            dMin.push(0); dMax.push(0); dAvg.push(0);
+          }
+        });
+
+        chartDiarioStats = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: dias,
+            datasets: [
+              { label: 'Mín (5 anos)', data: dMin, borderColor: '#f97316', borderWidth: 1, backgroundColor: 'transparent', pointRadius: 0, tension: 0.4, fill: false },
+              { label: 'Máx (5 anos)', data: dMax, borderColor: '#84cc16', borderWidth: 1, backgroundColor: 'rgba(132, 204, 22, 0.15)', pointRadius: 0, tension: 0.4, fill: '-1' },
+              { label: 'Média (5 anos)', data: dAvg, borderColor: '#3b82f6', borderWidth: 2, backgroundColor: 'transparent', pointRadius: 0, tension: 0.4 },
+              { label: 'Ano anterior', data: dAnt, borderColor: '#eab308', borderWidth: 2, borderDash: [5, 5], backgroundColor: 'transparent', pointRadius: 0, tension: 0.4 },
+              { label: 'Ano atual', data: dAtual, borderColor: '#14213d', borderWidth: 2, backgroundColor: '#14213d', pointRadius: 0, tension: 0.4 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6 } } },
+            scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
+          }
+        });
+      }
+    }
+
+    // =====================================================================================
+    // MAPAS OFICIAIS COM FALLBACK (MANTIDO INTACTO)
+    // =====================================================================================
+    const MESES_CPTEC = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+    const MESES_PT = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+    function urlMapaCptec(tipo, data) {
+      const mes = MESES_CPTEC[data.getMonth()];
+      const ano = data.getFullYear();
+      const base = 'https://s3.cptec.inpe.br/ioper/tempo/MERGE/FIG/CLIMATOLOGY';
+      return tipo === 'acumulado'
+        ? `${base}/MONTHLY_ACCUMULATED_YEARLY/MERGE_CPTEC_MONTHLY_ACCUMULATED_${mes}_${ano}.png`
+        : `${base}/MONTHLY_ACCUMULATED_ANOMALY/MERGE_CPTEC_ANOMALIA_${mes}_${ano}.png`;
+    }
+
+    function resolverMesAlvo(fAno, fMes) {
+      const hoje = new Date();
+      const idx = MESES_PT.indexOf(fMes);
+      if (!fAno || isNaN(fAno) || idx === -1) {
+        return { data: new Date(hoje.getFullYear(), hoje.getMonth(), 1), ehMesAtual: true };
+      }
+      const ehMesAtual = (fAno === hoje.getFullYear() && idx === hoje.getMonth());
+      return { data: new Date(fAno, idx, 1), ehMesAtual };
+    }
+
+    function carregarImagemComFallback(imgEl, idLoading, tipo, dataAlvo, ehMesAtual) {
+      let tentouAnterior = false;
+      imgEl.onload = function() { const el = document.getElementById(idLoading); if (el) el.hidden = true; };
+      imgEl.onerror = function() {
+        if (ehMesAtual && !tentouAnterior) {
+          tentouAnterior = true;
+          const mesAnterior = new Date(dataAlvo.getFullYear(), dataAlvo.getMonth() - 1, 1);
+          imgEl.src = urlMapaCptec(tipo, mesAnterior);
+        } else {
+          const el = document.getElementById(idLoading);
+          if(el) {
+            el.classList.add('erro');
+            el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Mapa indisponível para ' + MESES_PT[dataAlvo.getMonth()] + '/' + dataAlvo.getFullYear();
+            el.hidden = false;
+          }
+        }
+      };
+      imgEl.src = urlMapaCptec(tipo, dataAlvo);
+    }
+
+    function atualizarMapasPublicos(fAno, fMes) {
+      const objAlvo = resolverMesAlvo(fAno, fMes);
+      const data = objAlvo.data;
+      const ehMesAtual = objAlvo.ehMesAtual;
+      const rotulo = MESES_PT[data.getMonth()] + '/' + data.getFullYear();
+
+      document.getElementById('tituloMapaAcumulado').textContent = 'Precipitação Acumulada — ' + rotulo;
+      document.getElementById('tituloMapaAnomalia').textContent = 'Anomalia de Chuva — ' + rotulo;
+
+      ['loadingChuvaAtual', 'loadingAnomalia'].forEach(function(id) {
+        const el = document.getElementById(id);
+        if(el) { el.classList.remove('erro'); el.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…'; el.hidden = false; }
+      });
+
+      carregarImagemComFallback(document.getElementById('imgChuvaAtual'), 'loadingChuvaAtual', 'acumulado', data, ehMesAtual);
+      carregarImagemComFallback(document.getElementById('imgAnomalia'), 'loadingAnomalia', 'anomalia', data, ehMesAtual);
+    }
+
+    // =====================================================================================
+    // MAPA DE PREVISÃO DE CHUVA (7/10 DIAS) — INDEPENDENTE DOS FILTROS
+    //
+    // Diferente dos dois mapas acima (Precipitação Acumulada / Anomalia): aqueles são do
+    // produto MERGE do CPTEC, que é observação (satélite + estação), mês fechado. Este aqui é
+    // PREVISÃO (modelo numérico BAM), pra frente no tempo, e não depende de Produto/Safra/Ano
+    // — é o mesmo mapa pra qualquer filtro selecionado no painel, por isso carrega uma vez só,
+    // no início.
+    //
+    // A URL foi CONFIRMADA de verdade (não é chute): abri a própria ferramenta oficial do
+    // CPTEC (previsaonumerica.cptec.inpe.br → Previsão Numérica → modelo BAM → produto
+    // "Precipitação acumulada" → região Brasil) e usei o link de download que a própria
+    // ferramenta gera pra imagem. Padrão confirmado:
+    //   https://s1.cptec.inpe.br/grafico/Modelos/{MODELO}/pn/prec_acum/{AAAA}/{MM}/{DD}/{HH}/
+    //     {MODELO}_prec_acum_{REGIAO}_{AAAAMMDDHH}z_{horas de previsão, 3 dígitos}z.png
+    //
+    // IMPORTANTE sobre os "14 dias" pedidos: conferi o alcance máximo desse produto na própria
+    // ferramenta do CPTEC (avançando o "tempo de previsão" até o fim da lista de opções) — o
+    // modelo BAM só publica precipitação acumulada até 240h = 10 DIAS à frente. Não existe uma
+    // rodada de 14 dias pra esse produto específico (o modelo mais novo, MONAN, vai só até
+    // 168h = 7 dias — MENOS ainda). Por isso o segundo botão ficou "10 dias" (o máximo real
+    // disponível), e não "14 dias". Se você precisa mesmo de um horizonte de 14 dias, existe
+    // produto de OUTRA natureza no CPTEC (previsão climática subsazonal, semanas 3-4) — mas aí
+    // é probabilidade/anomalia, não milímetros acumulados; me avisa se quiser que eu monte
+    // esse também.
+    const MODELO_PREVISAO = 'Global_BAM';
+    const REGIAO_PREVISAO = 'bra';
+    const HORAS_POR_DIAS_PREVISAO = { 7: 168, 10: 240 }; // dias do botão -> horas de previsão do modelo
+
+    function urlMapaCptecPrevisao(diasPrevisao, diasAtrasNaRodada) {
+      // O BAM roda 1x/dia (00Z). Se a rodada de hoje ainda não foi publicada (comum nas
+      // primeiras horas do dia em UTC), tenta a de ontem, depois a de anteontem — mesma ideia
+      // do fallback por mês que já existe pros mapas de climatologia acima.
+      const horasPrevisao = HORAS_POR_DIAS_PREVISAO[diasPrevisao] || (diasPrevisao * 24);
+      const dataRodada = new Date();
+      dataRodada.setDate(dataRodada.getDate() - diasAtrasNaRodada);
+      const y = dataRodada.getFullYear();
+      const m = String(dataRodada.getMonth() + 1).padStart(2, '0');
+      const d = String(dataRodada.getDate()).padStart(2, '0');
+      const horasStr = String(horasPrevisao).padStart(3, '0');
+      return `https://s1.cptec.inpe.br/grafico/Modelos/${MODELO_PREVISAO}/pn/prec_acum/${y}/${m}/${d}/00/${MODELO_PREVISAO}_prec_acum_${REGIAO_PREVISAO}_${y}${m}${d}00z_${horasStr}z.png`;
+    }
+
+    function carregarMapaPrevisao(diasPrevisao, diasAtrasNaRodada) {
+      diasAtrasNaRodada = diasAtrasNaRodada || 0;
+      const MAX_TENTATIVAS_RODADA = 3; // hoje, ontem, anteontem
+      const imgEl = document.getElementById('imgPrevisaoChuva');
+      const elLoading = document.getElementById('loadingPrevisaoChuva');
+
+      document.getElementById('tituloMapaPrevisao').textContent = `Previsão de Chuva Acumulada — Próximos ${diasPrevisao} dias`;
+      if (elLoading) { elLoading.classList.remove('erro'); elLoading.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…'; elLoading.hidden = false; }
+
+      imgEl.onload = function() { if (elLoading) elLoading.hidden = true; };
+      imgEl.onerror = function() {
+        if (diasAtrasNaRodada + 1 < MAX_TENTATIVAS_RODADA) {
+          carregarMapaPrevisao(diasPrevisao, diasAtrasNaRodada + 1); // rodada do dia ainda não publicada — tenta o dia anterior
+        } else if (elLoading) {
+          elLoading.classList.add('erro');
+          elLoading.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Mapa de previsão indisponível no momento.';
+          elLoading.hidden = false;
+        }
+      };
+      imgEl.src = urlMapaCptecPrevisao(diasPrevisao, diasAtrasNaRodada);
+    }
+
+    function configurarBotoesPrevisao() {
+      const botoes = [document.getElementById('btnPrevisao7'), document.getElementById('btnPrevisao10')];
+      botoes.forEach(function(btn) {
+        if (!btn) return;
+        btn.addEventListener('click', function() {
+          botoes.forEach(function(b) { if (b) b.classList.remove('ativo'); });
+          btn.classList.add('ativo');
+          carregarMapaPrevisao(parseInt(btn.dataset.dias, 10));
+        });
+      });
+    }
+
+    // =====================================================================================
+    // CORE DE ATUALIZAÇÃO E EVENTOS
+    // =====================================================================================
+    function aplicarFiltros() {
+      const fProd = document.getElementById('filtroProduto').value;
+      const isModoSafra = (fProd === 'SOJA' || fProd === 'MILHO');
+
+      const fSafra = document.getElementById('filtroSafra').value;
+      const fAno = parseInt(document.getElementById('filtroAno').value);
+      const fMes = document.getElementById('filtroMes').value;
+      const fEst = document.getElementById('filtroEstado').value;
+      const fCid = document.getElementById('filtroCidade').value;
+
+      try {
+        // dadosBrutos traz TODOS os produtos juntos agora — o recorte por Produto que antes
+        // vinha pronto do servidor precisa ser feito aqui, no cliente.
+        let baseFiltrada = dadosBrutos.filter(function(d) {
+          return d.PRODUTO === fProd && (fEst === 'Todos' || d.ESTADO == fEst) && (fCid === 'Todos' || d.CIDADE == fCid);
+        });
+
+        let dadosContexto = [];
+        let dadosParaKpis = [];
+        let rotuloDashboard = '';
+
+        if (isModoSafra) {
+          dadosContexto = baseFiltrada.filter(d => d.safra === fSafra);
+          dadosParaKpis = dadosContexto;
+          rotuloDashboard = fSafra;
+
+        } else {
+          dadosContexto = baseFiltrada.filter(d => d.ANO === fAno);
+          dadosParaKpis = dadosContexto.filter(d => (fMes === 'Todos' || d.MES === fMes));
+          rotuloDashboard = fAno;
+        }
+
+        atualizarKPIs(dadosParaKpis, dadosContexto);
+        desenharGraficoDiario(baseFiltrada, fAno, fMes, fSafra, isModoSafra);
+
+        if (!window.redesenharApenasMes) {
+          document.getElementById('tituloPerfilMensal').innerText = 'Perfil Mensal da Curva de Chuvas (mm) - ' + rotuloDashboard;
+          document.getElementById('tituloPerfilMensalDias').innerText = 'Perfil Mensal Apenas Dias com Chuva (mm) - ' + rotuloDashboard;
+          document.getElementById('tituloMensalStats').innerText = 'Média Mensal de Chuvas [mm] - ' + rotuloDashboard;
+
+          let anoComparacao = fAno;
+          if (isModoSafra && fSafra) {
+            const partes = fSafra.split('/');
+            if(partes.length === 2) anoComparacao = parseInt(partes[1]);
+          }
+
+          // Identifica qual safra/ano está selecionado agora, pra ser a linha preta nos
+          // gráficos que comparam várias safras/anos ao mesmo tempo.
+          const grupoSelecionado = isModoSafra ? fSafra : fAno;
+
+          desenharGraficoPrecipitacaoAcumulada(baseFiltrada, isModoSafra, fProd, grupoSelecionado);
+          desenharGraficoComparativo(baseFiltrada, isModoSafra, fProd, grupoSelecionado);
+          desenharGraficoMensalStats(baseFiltrada, anoComparacao, fSafra, isModoSafra, fProd);
+          desenharGraficosPerfilMensal(dadosContexto, fProd);
+        }
+      } catch (error) { console.error("Erro ao aplicar filtros:", error); }
+
+      try {
+        if (isModoSafra) {
+          const dataAtual = new Date();
+          atualizarMapasPublicos(dataAtual.getFullYear(), MESES_PT[dataAtual.getMonth()]);
+        } else {
+          atualizarMapasPublicos(fAno, fMes);
+        }
+      } catch (e) {}
+
+      window.redesenharApenasMes = false;
+    }
+
+    function configurarEventos() {
+      document.getElementById('filtroProduto').addEventListener('change', function() {
+        atualizarVisibilidadeFiltros();
+        montarDadosBrutos();                       // muda só o calendário (safra/ano); sem nova consulta
+        inicializarPainelComDadosInteligentes(false);
+      });
+
+      document.getElementById('filtroEstado').addEventListener('change', async function() {
+        preencherCidades();
+        await carregarSelecao();
+        inicializarPainelComDadosInteligentes(true);
+      });
+
+      document.getElementById('filtroCidade').addEventListener('change', async function() {
+        await carregarSelecao();
+        inicializarPainelComDadosInteligentes(true);
+      });
+
+      ['filtroSafra', 'filtroAno'].forEach(function(id) {
+        document.getElementById(id).addEventListener('change', function() {
+          window.redesenharApenasMes = false;
+          aplicarFiltros();
+        });
+      });
+
+      document.getElementById('filtroMes').addEventListener('change', function() {
+        window.redesenharApenasMes = true;
+        aplicarFiltros();
+      });
+    }
+
+    async function iniciarPainel() {
+      try {
+        configurarBotoesPrevisao();
+        carregarMapaPrevisao(7);
+      } catch (e) { console.error('Erro ao iniciar mapa de previsão:', e); }
+
+      try {
+        if (typeof context === "undefined" || !context.query) throw new Error("Gaio Data OS não detectado.");
+        preencherSelect('filtroProduto', PRODUTOS_CONHECIDOS.slice().sort(), false);
+        document.getElementById('filtroProduto').value = 'SOJA';
+        atualizarVisibilidadeFiltros();
+        configurarEventos();
+        document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Carregando municípios...`;
+        await carregarMunicipios();
+        preencherEstados();
+        preencherCidades();
+        await carregarSelecao();
+        inicializarPainelComDadosInteligentes(false);
+      } catch (e) {
+        console.error('Erro de inicialização:', e);
+        document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${e && e.message || e}`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', iniciarPainel);
+  </script>
+</body>
+</html>
