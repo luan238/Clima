@@ -286,9 +286,16 @@
 
     <section class="dois-mapas">
       <article class="card grafico-card" style="margin-bottom: 0;">
-        <div class="card-cabecalho">
-          <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
-          <h2 class="card-titulo" id="tituloProgInmet0">Precipitação Prevista</h2>
+        <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
+            <h2 class="card-titulo" id="tituloProgInmet0">Precipitação Prevista</h2>
+          </div>
+          <div class="filtro-previsao-dias" data-prog="0">
+            <button type="button" class="btn-previsao ativo" data-tipo="0">Total Previsto</button>
+            <button type="button" class="btn-previsao" data-tipo="1">Anomalia</button>
+            <button type="button" class="btn-previsao" data-tipo="2">Probabilidade</button>
+          </div>
         </div>
         <div class="mapa-wrap">
           <img id="imgProgInmet0" class="mapa-imagem" alt="Mapa de precipitação prevista pelo INMET" />
@@ -297,9 +304,16 @@
       </article>
 
       <article class="card grafico-card" style="margin-bottom: 0;">
-        <div class="card-cabecalho">
-          <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
-          <h2 class="card-titulo" id="tituloProgInmet1">Precipitação Prevista</h2>
+        <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
+            <h2 class="card-titulo" id="tituloProgInmet1">Precipitação Prevista</h2>
+          </div>
+          <div class="filtro-previsao-dias" data-prog="1">
+            <button type="button" class="btn-previsao ativo" data-tipo="0">Total Previsto</button>
+            <button type="button" class="btn-previsao" data-tipo="1">Anomalia</button>
+            <button type="button" class="btn-previsao" data-tipo="2">Probabilidade</button>
+          </div>
         </div>
         <div class="mapa-wrap">
           <img id="imgProgInmet1" class="mapa-imagem" alt="Mapa de precipitação prevista pelo INMET" />
@@ -308,9 +322,16 @@
       </article>
 
       <article class="card grafico-card" style="margin-bottom: 0;">
-        <div class="card-cabecalho">
-          <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
-          <h2 class="card-titulo" id="tituloProgInmet2">Precipitação Prevista</h2>
+        <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
+            <h2 class="card-titulo" id="tituloProgInmet2">Precipitação Prevista</h2>
+          </div>
+          <div class="filtro-previsao-dias" data-prog="2">
+            <button type="button" class="btn-previsao ativo" data-tipo="0">Total Previsto</button>
+            <button type="button" class="btn-previsao" data-tipo="1">Anomalia</button>
+            <button type="button" class="btn-previsao" data-tipo="2">Probabilidade</button>
+          </div>
         </div>
         <div class="mapa-wrap">
           <img id="imgProgInmet2" class="mapa-imagem" alt="Mapa de precipitação prevista pelo INMET" />
@@ -1243,19 +1264,39 @@
         const lista = await fetch(`${base}/${A}/Mensal/${M}`).then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; });
         if (Array.isArray(lista) && lista.length >= 16 && lista[12] && lista[12].base64) rodada = { A: A, M: M, lista: lista };
       }
-      for (let i = 0; i < 3; i++) {
+      const tipos = ['Total Previsto', 'Anomalia', 'Probabilidade'];
+      function mostrar(i, tipo) {
         const img = document.getElementById('imgProgInmet' + i), el = document.getElementById('loadingProgInmet' + i);
         if (!rodada) {
           el.classList.add('erro');
           el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Prognóstico do INMET indisponível no momento.';
-          continue;
+          el.hidden = false;
+          return;
         }
         const alvo = new Date(rodada.A, rodada.M - 1 + i + 1, 1);
-        document.getElementById('tituloProgInmet' + i).textContent = 'Precipitação Prevista — ' + nomes[alvo.getMonth()] + '/' + alvo.getFullYear();
-        const b64 = rodada.lista[(i + 1) * 4].base64;
+        document.getElementById('tituloProgInmet' + i).textContent = tipos[tipo] + ' — ' + nomes[alvo.getMonth()] + '/' + alvo.getFullYear();
+        const item = rodada.lista[(i + 1) * 4 + tipo];
+        if (!item || !item.base64) {
+          el.classList.add('erro'); el.hidden = false;
+          el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>' + tipos[tipo] + ' indisponível no INMET';
+          return;
+        }
+        el.classList.remove('erro'); el.hidden = false;
+        el.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…';
         img.onload = function() { el.hidden = true; };
-        img.src = b64.startsWith('data:') ? b64 : 'data:image/png;base64,' + b64;
+        img.src = item.base64.startsWith('data:') ? item.base64 : 'data:image/png;base64,' + item.base64;
       }
+      document.querySelectorAll('.filtro-previsao-dias[data-prog]').forEach(function(grupo) {
+        const i = +grupo.dataset.prog;
+        grupo.querySelectorAll('button').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            grupo.querySelectorAll('button').forEach(function(b) { b.classList.remove('ativo'); });
+            btn.classList.add('ativo');
+            mostrar(i, +btn.dataset.tipo);
+          });
+        });
+        mostrar(i, 0);
+      });
     }
 
     function configurarBotoesPrevisao() {
