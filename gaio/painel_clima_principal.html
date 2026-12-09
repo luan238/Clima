@@ -284,6 +284,42 @@
     </section>
     <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE e BAM)</p>
 
+    <section class="dois-mapas">
+      <article class="card grafico-card" style="margin-bottom: 0;">
+        <div class="card-cabecalho">
+          <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
+          <h2 class="card-titulo" id="tituloProgInmet0">Precipitação Prevista</h2>
+        </div>
+        <div class="mapa-wrap">
+          <img id="imgProgInmet0" class="mapa-imagem" alt="Mapa de precipitação prevista pelo INMET" />
+          <div class="mapa-loading" id="loadingProgInmet0"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
+        </div>
+      </article>
+
+      <article class="card grafico-card" style="margin-bottom: 0;">
+        <div class="card-cabecalho">
+          <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
+          <h2 class="card-titulo" id="tituloProgInmet1">Precipitação Prevista</h2>
+        </div>
+        <div class="mapa-wrap">
+          <img id="imgProgInmet1" class="mapa-imagem" alt="Mapa de precipitação prevista pelo INMET" />
+          <div class="mapa-loading" id="loadingProgInmet1"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
+        </div>
+      </article>
+
+      <article class="card grafico-card" style="margin-bottom: 0;">
+        <div class="card-cabecalho">
+          <i class="fa-solid fa-cloud-rain" style="color: var(--laranja);"></i>
+          <h2 class="card-titulo" id="tituloProgInmet2">Precipitação Prevista</h2>
+        </div>
+        <div class="mapa-wrap">
+          <img id="imgProgInmet2" class="mapa-imagem" alt="Mapa de precipitação prevista pelo INMET" />
+          <div class="mapa-loading" id="loadingProgInmet2"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
+        </div>
+      </article>
+    </section>
+    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: INMET (prognóstico mensal de precipitação)</p>
+
 
     <!-- Gráfico Comparativo: Título dinâmico Todas as Safras vs Todos os Anos -->
     <section class="card grafico-card" style="margin-bottom: 14px;">
@@ -1189,6 +1225,47 @@
       imgEl.src = urlMapaCptecPrevisao(diasPrevisao, diasAtrasNaRodada);
     }
 
+    // =====================================================================================
+    // PROGNÓSTICO MENSAL DE PRECIPITAÇÃO — INMET (mês atual e os dois seguintes)
+    // A API do INMET (a mesma do site clima.inmet.gov.br/prec) devolve, para cada mês de
+    // realização M, 4 meses de validade (M, M+1, M+2, M+3) com 4 mapas cada; o "Total Previsto"
+    // do mês M+k é o item k*4. Para cada mês pedido usamos a realização mais recente que o cobre.
+    // =====================================================================================
+    async function carregarPrognosticoInmet() {
+      const base = 'https://apiclima.inmet.gov.br/progp';
+      const nomes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+      const hoje = new Date();
+      const cache = {};
+      const realizacao = function(ano, mes) {
+        const k = ano + '-' + mes;
+        if (!cache[k]) cache[k] = fetch(`${base}/${ano}/Mensal/${mes}`).then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; });
+        return cache[k];
+      };
+      for (let i = 0; i < 3; i++) {
+        const alvo = new Date(hoje.getFullYear(), hoje.getMonth() + i, 1);
+        const aAno = alvo.getFullYear(), aMes = alvo.getMonth() + 1;
+        document.getElementById('tituloProgInmet' + i).textContent = 'Precipitação Prevista — ' + nomes[aMes - 1] + '/' + aAno;
+        let achou = null;
+        for (let atras = 0; atras <= 3 && !achou; atras++) {
+          const d = new Date(hoje.getFullYear(), hoje.getMonth() - atras, 1);
+          const M = d.getMonth() + 1, A = d.getFullYear();
+          const k = (aAno * 12 + aMes) - (A * 12 + M);
+          if (k < 0 || k > 3) continue;
+          const lista = await realizacao(A, M);
+          const item = Array.isArray(lista) ? lista[k * 4] : null;
+          if (item && item.base64) achou = item.base64;
+        }
+        const img = document.getElementById('imgProgInmet' + i), el = document.getElementById('loadingProgInmet' + i);
+        if (achou) {
+          img.onload = function() { el.hidden = true; };
+          img.src = achou.startsWith('data:') ? achou : 'data:image/png;base64,' + achou;
+        } else {
+          el.classList.add('erro');
+          el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Prognóstico do INMET indisponível para ' + nomes[aMes - 1] + '/' + aAno;
+        }
+      }
+    }
+
     function configurarBotoesPrevisao() {
       const botoes = [document.getElementById('btnPrevisao7'), document.getElementById('btnPrevisao10')];
       botoes.forEach(function(btn) {
@@ -1341,6 +1418,7 @@
       try {
         configurarBotoesPrevisao();
         carregarMapaPrevisao(7);
+        carregarPrognosticoInmet();
       } catch (e) { console.error('Erro ao iniciar mapa de previsão:', e); }
 
       try {
