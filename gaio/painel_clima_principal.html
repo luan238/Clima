@@ -115,6 +115,8 @@
 
     /* Grid Mapas e Gráficos */
     .dois-mapas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.quatro-mapas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .quatro-mapas .card-cabecalho { flex-wrap: wrap; }
     .grafico-card { padding: 15px 17px 12px; display: flex; flex-direction: column; min-height: 370px; }
     .card-cabecalho { display: flex; justify-content: flex-start; align-items: center; gap: 8px; margin-bottom: 10px; }
     .card-titulo { margin: 0; font-size: 15px; letter-spacing: -0.2px; text-transform: uppercase; color: var(--azul); }
@@ -150,12 +152,15 @@
     .chart-container { position: relative; flex: 1; min-height: 330px; width: 100%; }
     .chart-full-container { position: relative; height: 380px; width: 100%; }
 
+    @media (max-width: 1400px) {
+      .quatro-mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @media (max-width: 1180px) {
       .dois-mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpis { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 760px) {
-      .dois-mapas { grid-template-columns: 1fr; }
+      .dois-mapas, .quatro-mapas { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
       .kpis { grid-template-columns: repeat(2, 1fr); }
@@ -242,29 +247,7 @@
       <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
-    <section class="dois-mapas">
-      <article class="card grafico-card" style="margin-bottom: 0;">
-        <div class="card-cabecalho">
-          <i class="fa-solid fa-map" style="color: var(--laranja);"></i>
-          <h2 class="card-titulo" id="tituloMapaAcumulado">Precipitação Acumulada</h2>
-        </div>
-        <div class="mapa-wrap">
-          <img id="imgChuvaAtual" class="mapa-imagem" alt="Mapa de precipitação acumulada" />
-          <div class="mapa-loading" id="loadingChuvaAtual"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
-        </div>
-      </article>
-
-      <article class="card grafico-card" style="margin-bottom: 0;">
-        <div class="card-cabecalho">
-          <i class="fa-solid fa-chart-line" style="color: var(--laranja);"></i>
-          <h2 class="card-titulo" id="tituloMapaAnomalia">Anomalia de Chuva</h2>
-        </div>
-        <div class="mapa-wrap">
-          <img id="imgAnomalia" class="mapa-imagem" alt="Mapa de anomalia de precipitação" />
-          <div class="mapa-loading" id="loadingAnomalia"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
-        </div>
-      </article>
-
+    <section class="quatro-mapas">
       <article class="card grafico-card" style="margin-bottom: 0;">
         <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -281,10 +264,7 @@
           <div class="mapa-loading" id="loadingPrevisaoChuva"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
         </div>
         </article>
-    </section>
-    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE e BAM)</p>
 
-    <section class="dois-mapas">
       <article class="card grafico-card" style="margin-bottom: 0;">
         <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -339,8 +319,7 @@
         </div>
       </article>
     </section>
-    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: INMET (prognóstico mensal de precipitação)</p>
-
+    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (BAM) e INMET (prognóstico mensal de precipitação)</p>
 
     <!-- Gráfico Comparativo: Título dinâmico Todas as Safras vs Todos os Anos -->
     <section class="card grafico-card" style="margin-bottom: 14px;">
@@ -1164,6 +1143,7 @@
     }
 
     function atualizarMapasPublicos(fAno, fMes) {
+      if (!document.getElementById('imgChuvaAtual')) return;   // mapas MERGE retirados do painel
       const objAlvo = resolverMesAlvo(fAno, fMes);
       const data = objAlvo.data;
       const ehMesAtual = objAlvo.ehMesAtual;
