@@ -1226,43 +1226,35 @@
     }
 
     // =====================================================================================
-    // PROGNÓSTICO MENSAL DE PRECIPITAÇÃO — INMET (mês atual e os dois seguintes)
-    // A API do INMET (a mesma do site clima.inmet.gov.br/prec) devolve, para cada mês de
-    // realização M, 4 meses de validade (M, M+1, M+2, M+3) com 4 mapas cada; o "Total Previsto"
-    // do mês M+k é o item k*4. Para cada mês pedido usamos a realização mais recente que o cobre.
+    // PROGNÓSTICO MENSAL DE PRECIPITAÇÃO — INMET
+    // Cada rodada (mês de realização R) do INMET traz 4 meses: R, R+1, R+2 e R+3, com 4 mapas
+    // cada ("Total Previsto" do mês R+k é o item k*4). O painel usa SEMPRE a rodada completa
+    // mais recente e mostra os 3 meses à frente dela (R+1, R+2, R+3). Quando o INMET publica uma
+    // rodada nova, os mapas avançam sozinhos (ex.: Dez/Jan/Fev -> Jan/Fev/Mar).
     // =====================================================================================
     async function carregarPrognosticoInmet() {
       const base = 'https://apiclima.inmet.gov.br/progp';
       const nomes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
       const hoje = new Date();
-      const cache = {};
-      const realizacao = function(ano, mes) {
-        const k = ano + '-' + mes;
-        if (!cache[k]) cache[k] = fetch(`${base}/${ano}/Mensal/${mes}`).then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; });
-        return cache[k];
-      };
+      let rodada = null;
+      for (let atras = -1; atras <= 3 && !rodada; atras++) {          // -1: rodada do mês seguinte, se já saiu
+        const d = new Date(hoje.getFullYear(), hoje.getMonth() - atras, 1);
+        const A = d.getFullYear(), M = d.getMonth() + 1;
+        const lista = await fetch(`${base}/${A}/Mensal/${M}`).then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; });
+        if (Array.isArray(lista) && lista.length >= 16 && lista[12] && lista[12].base64) rodada = { A: A, M: M, lista: lista };
+      }
       for (let i = 0; i < 3; i++) {
-        const alvo = new Date(hoje.getFullYear(), hoje.getMonth() + i, 1);
-        const aAno = alvo.getFullYear(), aMes = alvo.getMonth() + 1;
-        document.getElementById('tituloProgInmet' + i).textContent = 'Precipitação Prevista — ' + nomes[aMes - 1] + '/' + aAno;
-        let achou = null;
-        for (let atras = 0; atras <= 3 && !achou; atras++) {
-          const d = new Date(hoje.getFullYear(), hoje.getMonth() - atras, 1);
-          const M = d.getMonth() + 1, A = d.getFullYear();
-          const k = (aAno * 12 + aMes) - (A * 12 + M);
-          if (k < 0 || k > 3) continue;
-          const lista = await realizacao(A, M);
-          const item = Array.isArray(lista) ? lista[k * 4] : null;
-          if (item && item.base64) achou = item.base64;
-        }
         const img = document.getElementById('imgProgInmet' + i), el = document.getElementById('loadingProgInmet' + i);
-        if (achou) {
-          img.onload = function() { el.hidden = true; };
-          img.src = achou.startsWith('data:') ? achou : 'data:image/png;base64,' + achou;
-        } else {
+        if (!rodada) {
           el.classList.add('erro');
-          el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Prognóstico do INMET indisponível para ' + nomes[aMes - 1] + '/' + aAno;
+          el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Prognóstico do INMET indisponível no momento.';
+          continue;
         }
+        const alvo = new Date(rodada.A, rodada.M - 1 + i + 1, 1);
+        document.getElementById('tituloProgInmet' + i).textContent = 'Precipitação Prevista — ' + nomes[alvo.getMonth()] + '/' + alvo.getFullYear();
+        const b64 = rodada.lista[(i + 1) * 4].base64;
+        img.onload = function() { el.hidden = true; };
+        img.src = b64.startsWith('data:') ? b64 : 'data:image/png;base64,' + b64;
       }
     }
 
