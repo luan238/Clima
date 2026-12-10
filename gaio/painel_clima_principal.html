@@ -92,6 +92,12 @@
     .ms-item:hover, .ms-item:focus { background: var(--laranja-claro); outline: none; }
     .ms-item.ativo { color: var(--laranja-escuro); }
     .ms-item i { width: 14px; color: var(--laranja); }
+    .ms-anos { position: relative; }
+    .ms-anos .ms-btn { width: auto; min-width: 120px; height: 32px; }
+    .ms-anos .ms-painel { left: auto; right: 0; width: 220px; }
+    .ms-anos label.ms-item { cursor: pointer; }
+    .ms-anos .ms-acoes { display: flex; justify-content: space-between; font-size: 11.5px; margin: 0 4px 6px; }
+    .ms-anos .ms-acoes a { color: var(--laranja-escuro); font-weight: 700; cursor: pointer; text-decoration: none; }
     .campo select:focus { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(245, 130, 32, .12); }
 
     /* KPIs */
@@ -230,7 +236,7 @@
     <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE e SAMeT)</p>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
-      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPrecipitacaoAcumulada">Precipitação Acumulada [mm]</h2></div>
+      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;"><h2 class="card-titulo" id="tituloPrecipitacaoAcumulada">Precipitação Acumulada [mm]</h2><div class="ms-anos" id="anosSel_acum"></div></div>
       <div class="chart-full-container"><canvas id="graficoPrecipitacaoAcumulada"></canvas></div>
       <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
@@ -323,7 +329,7 @@
 
     <!-- Gráfico Comparativo: Título dinâmico Todas as Safras vs Todos os Anos -->
     <section class="card grafico-card" style="margin-bottom: 14px;">
-      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloGraficoComparativo">Média Mensal de Chuvas [mm] — Todas as Safras</h2></div>
+      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;"><h2 class="card-titulo" id="tituloGraficoComparativo">Média Mensal de Chuvas [mm] — Todas as Safras</h2><div class="ms-anos" id="anosSel_comp"></div></div>
       <div class="chart-container"><canvas id="graficoAnos"></canvas></div>
       <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
@@ -348,6 +354,7 @@
           <select id="acumDe" style="height: 32px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 8px; font-size: 12px;"></select>
           <label for="acumAte">ATÉ</label>
           <select id="acumAte" style="height: 32px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 8px; font-size: 12px;"></select>
+          <div class="ms-anos" id="anosSel_periodo"></div>
         </div>
       </div>
       <div class="chart-full-container"><canvas id="graficoAcumPeriodo"></canvas></div>
@@ -369,6 +376,37 @@
     // Uma linha por período (ano), a do período atual em preto parando no último dia com dado,
     // e a média dos períodos completos tracejada.
     // -----------------------------------------------------------------------------------
+    // -----------------------------------------------------------------------------------
+    // Seletor de anos (um por gráfico). Guarda a escolha enquanto a página está aberta.
+    // -----------------------------------------------------------------------------------
+    const ANOS_SEL = {};          // chave -> Set dos anos marcados
+    const ANOS_REDESENHAR = {};   // chave -> função que redesenha o gráfico
+    function seletorAnos(chave, anos, padrao, redesenhar) {
+      anos = anos.map(String);
+      if (!ANOS_SEL[chave]) ANOS_SEL[chave] = new Set((padrao || anos).map(String));
+      ANOS_REDESENHAR[chave] = redesenhar;
+      const sel = ANOS_SEL[chave];
+      const caixa = document.getElementById('anosSel_' + chave);
+      if (caixa) {
+        const aberto = caixa.querySelector('.ms-painel') && !caixa.querySelector('.ms-painel').hidden;
+        const marcados = anos.filter(function(a) { return sel.has(a); }).length;
+        caixa.innerHTML = '<button type="button" class="ms-btn"><span>Anos (' + marcados + '/' + anos.length + ')</span><i class="fa-solid fa-chevron-down"></i></button>' +
+          '<div class="ms-painel"' + (aberto ? '' : ' hidden') + '><div class="ms-acoes"><a data-acao="todos">Todos</a><a data-acao="nenhum">Nenhum</a></div><div class="ms-lista">' +
+          anos.slice().reverse().map(function(a) { return '<label class="ms-item"><input type="checkbox" value="' + a + '"' + (sel.has(a) ? ' checked' : '') + '> ' + a + '</label>'; }).join('') + '</div></div>';
+        const painel = caixa.querySelector('.ms-painel');
+        caixa.querySelector('.ms-btn').onclick = function(e) { e.stopPropagation(); painel.hidden = !painel.hidden; };
+        painel.onclick = function(e) { e.stopPropagation(); };
+        painel.querySelectorAll('input').forEach(function(inp) {
+          inp.onchange = function() { inp.checked ? sel.add(inp.value) : sel.delete(inp.value); ANOS_REDESENHAR[chave](); };
+        });
+        painel.querySelectorAll('[data-acao]').forEach(function(a) {
+          a.onclick = function() { if (a.dataset.acao === 'todos') anos.forEach(function(x) { sel.add(x); }); else sel.clear(); ANOS_REDESENHAR[chave](); };
+        });
+      }
+      return function(ano) { return sel.has(String(ano)); };
+    }
+    document.addEventListener('click', function() { document.querySelectorAll('.ms-anos .ms-painel').forEach(function(p) { p.hidden = true; }); });
+
     function prepararFiltroAcumulado() {
       const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
       const op = meses.map(function(m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join('');
@@ -422,14 +460,17 @@
         return v.length ? Math.round(v.reduce(function(a, b) { return a + b; }, 0) / v.length * 10) / 10 : null;
       });
       let cor = 0;
-      const outros = periodos.slice(-11, -1).map(function(p) {
+      const anteriores = periodos.slice(0, -1);
+      const mostrar = seletorAnos('periodo', periodos.map(function(p) { return p.rotulo; }),
+        periodos.slice(-11).map(function(p) { return p.rotulo; }), desenharAcumuladoPeriodo);
+      const outros = anteriores.filter(function(p) { return mostrar(p.rotulo); }).map(function(p) {
         return { label: p.rotulo, data: serie(p), borderColor: PALETA_GRUPOS[cor++ % PALETA_GRUPOS.length], borderWidth: 1.5,
                  backgroundColor: 'transparent', pointRadius: 0, tension: 0.2, spanGaps: false, order: 2 };
       });
       const datasets = outros.concat([
         { label: 'Média (' + completos.length + ' ' + (cruza ? 'safras' : 'anos') + ')', data: media, borderColor: '#64748b', borderDash: [6, 4], borderWidth: 2, backgroundColor: 'transparent', pointRadius: 0, tension: 0.2, order: 1 },
         { label: atual.rotulo + ' (atual)', data: serie(atual), borderColor: COR_LINHA_SELECIONADA, borderWidth: 3, backgroundColor: 'transparent', pointRadius: 0, tension: 0.2, spanGaps: false, order: 0 }
-      ]);
+      ].filter(function(d, k) { return k === 0 || mostrar(atual.rotulo); }));
       const totAtual = serie(atual).filter(function(x) { return x != null; }).pop();
       const iUlt = serie(atual).filter(function(x) { return x != null; }).length - 1;
       const totMedia = iUlt >= 0 ? media[iUlt] : null;
@@ -829,6 +870,10 @@
       const eixo = obterEixoMeses(fProd);
       const mesesLabels = eixo.map(m => nomesMeses[m - 1]);
 
+      const argsRedesenho = [baseCompleta, isModoSafra, fProd, grupoSelecionado];
+      const mostrarAno = seletorAnos('comp', grupos, null, function() { desenharGraficoComparativo.apply(null, argsRedesenho); });
+      grupos = grupos.filter(mostrarAno);
+
       let proximaCor = 0;
       const datasets = grupos.map(function(grupo) {
         let dataMeses = eixo.map(function(m) {
@@ -886,6 +931,10 @@
       const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
       const eixo = obterEixoMeses(fProd);
       const mesesLabels = eixo.map(m => nomesMeses[m - 1]);
+
+      const argsRedesenho = [baseCompleta, isModoSafra, fProd, grupoSelecionado];
+      const mostrarAno = seletorAnos('acum', grupos, null, function() { desenharGraficoPrecipitacaoAcumulada.apply(null, argsRedesenho); });
+      grupos = grupos.filter(mostrarAno);
 
       let proximaCor = 0;
       const datasets = grupos.map(function(grupo) {
