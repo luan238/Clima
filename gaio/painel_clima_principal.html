@@ -391,7 +391,7 @@
         const aberto = caixa.querySelector('.ms-painel') && !caixa.querySelector('.ms-painel').hidden;
         const marcados = anos.filter(function(a) { return sel.has(a); }).length;
         caixa.innerHTML = '<button type="button" class="ms-btn"><span>Anos (' + marcados + '/' + anos.length + ')</span><i class="fa-solid fa-chevron-down"></i></button>' +
-          '<div class="ms-painel"' + (aberto ? '' : ' hidden') + '><div class="ms-acoes"><a data-acao="todos">Todos</a><a data-acao="nenhum">Nenhum</a></div><div class="ms-lista">' +
+          '<div class="ms-painel"' + (aberto ? '' : ' hidden') + '><div class="ms-acoes"><a data-acao="todos">Todos</a><a data-acao="ultimos5">Últimos 5</a><a data-acao="nenhum">Nenhum</a></div><div class="ms-lista">' +
           anos.slice().reverse().map(function(a) { return '<label class="ms-item"><input type="checkbox" value="' + a + '"' + (sel.has(a) ? ' checked' : '') + '> ' + a + '</label>'; }).join('') + '</div></div>';
         const painel = caixa.querySelector('.ms-painel');
         caixa.querySelector('.ms-btn').onclick = function(e) { e.stopPropagation(); painel.hidden = !painel.hidden; };
@@ -400,7 +400,11 @@
           inp.onchange = function() { inp.checked ? sel.add(inp.value) : sel.delete(inp.value); ANOS_REDESENHAR[chave](); };
         });
         painel.querySelectorAll('[data-acao]').forEach(function(a) {
-          a.onclick = function() { if (a.dataset.acao === 'todos') anos.forEach(function(x) { sel.add(x); }); else sel.clear(); ANOS_REDESENHAR[chave](); };
+          a.onclick = function() {
+            if (a.dataset.acao === 'todos') anos.forEach(function(x) { sel.add(x); });
+            else { sel.clear(); if (a.dataset.acao === 'ultimos5') anos.slice(-5).forEach(function(x) { sel.add(x); }); }   // atual + 4 anteriores
+            ANOS_REDESENHAR[chave]();
+          };
         });
       }
       return function(ano) { return sel.has(String(ano)); };
