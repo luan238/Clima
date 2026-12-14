@@ -219,10 +219,10 @@
 
     <nav class="modo-nav" role="tablist">
       <button type="button" class="modo-btn ativo" data-modo="historico"><i class="fa-solid fa-chart-line"></i> Histórico</button>
-      <button type="button" class="modo-btn" data-modo="ponto"><i class="fa-solid fa-location-dot"></i> Previsão no ponto (7 a 14 dias)</button>
+      <button type="button" class="modo-btn" data-modo="ponto"><i class="fa-solid fa-location-dot"></i> Previsão Personalizada</button>
     </nav>
 
-    <!-- ===================== MODO PREVISÃO NO PONTO ===================== -->
+    <!-- ===================== MODO PREVISÃO PERSONALIZADA ===================== -->
     <div id="modoPonto" hidden>
       <section class="card filtros">
         <div class="ponto-grid">
@@ -285,7 +285,7 @@
 
       <section class="card grafico-card" style="margin-bottom: 14px;">
         <div class="card-cabecalho" style="flex-direction: column; align-items: flex-start; gap: 3px;">
-          <h2 class="card-titulo" id="pTitulo">Previsão Diária no Ponto</h2>
+          <h2 class="card-titulo" id="pTitulo">Previsão Personalizada</h2>
           <div class="ponto-subtitulo" id="pSubtitulo">Escolha um local acima.</div>
         </div>
         <div class="chart-full-container"><canvas id="pGrafico"></canvas></div>
@@ -1612,7 +1612,7 @@
 
 
     // =====================================================================================
-    // MODO "PREVISÃO NO PONTO" (7 a 14 dias) — não mexe em nada do modo Histórico
+    // MODO "PREVISÃO PERSONALIZADA" (7 a 14 dias num ponto escolhido) — não mexe em nada do modo Histórico
     // Tabelas (marque no Context): T1_NOAA_ECMWF_previsao_grade (grade 0,25° do GFS),
     // T2_COPERNICUS_altitude_grade (relevo), ibge_municipios e clima_c4_hist_anual (normal de chuva).
     // A localização do navegador é pega na página HTTPS luan238.github.io/localizacao (o Gaio é http).
@@ -1828,7 +1828,7 @@
       pEl('pKpiDias').textContent = ps.filter(v => v >= 1).length;
       const nome = pEl('pNome').value.trim() || P.ponto.sugestao || 'Ponto ' + pCoord(P.ponto.lat, P.ponto.lon);
       const br = s => s.split('-').reverse().join('/');
-      pEl('pTitulo').textContent = `Previsão Diária — ${nome} — Próximos ${L0.length} dias`;
+      pEl('pTitulo').textContent = `Previsão Personalizada — ${nome} — Próximos ${L0.length} dias`;
       pEl('pSubtitulo').textContent = [pCoord(P.ponto.lat, P.ponto.lon), info.alt != null ? Math.round(info.alt) + ' m' : null,
         P.ponto.perto ? `a ${pFmt(P.ponto.dist, 0)} km de ${P.ponto.perto}` : null, `${br(L0[0].d)} a ${br(L0[L0.length - 1].d)}`, `rodada GFS ${br(info.rod)}`].filter(Boolean).join(' · ');
       pEl('pFonte').textContent = 'Fonte: NOAA GFS (0,25°) interpolado no ponto' + (info.alt != null && info.altMod != null
