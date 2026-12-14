@@ -1652,7 +1652,15 @@
       } catch (e) { pStatus('Erro ao consultar as tabelas (marque ' + P.T_GRADE + ' e ' + P.T_ALT + ' no Context): ' + ((e && e.message) || e)); }
       if (window.L) {
         P.mapa = L.map('pMapa').setView([-14.5, -52], 4);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(P.mapa);
+        // Satélite: Sentinel-2 cloudless (EOX, imagens de 2016, licença CC BY 4.0 — uso comercial liberado) + nomes de cidades/estradas
+        const eox = 'https://tiles.maps.eox.at/wmts/1.0.0/{c}/default/g/{z}/{y}/{x}.{f}';
+        const satelite = L.layerGroup([
+          L.tileLayer(eox.replace('{c}', 's2cloudless_3857').replace('{f}', 'jpg'), { maxZoom: 18, maxNativeZoom: 15,
+            attribution: '<a href="https://s2maps.eu" target="_blank">Sentinel-2 cloudless</a> by EOX (Copernicus Sentinel 2016)' }),
+          L.tileLayer(eox.replace('{c}', 'overlay_bright_3857').replace('{f}', 'png'), { maxZoom: 18, maxNativeZoom: 15, attribution: '&copy; OpenStreetMap' })
+        ]).addTo(P.mapa);
+        const mapa = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' });
+        L.control.layers({ 'Satélite': satelite, 'Mapa': mapa }, null, { position: 'topright', collapsed: false }).addTo(P.mapa);
         P.mapa.on('click', e => pDefinir(e.latlng.lat, e.latlng.lng, 'mapa'));
         setTimeout(() => P.mapa.invalidateSize(), 150);
         window.addEventListener('resize', () => P.mapa && P.mapa.invalidateSize());
