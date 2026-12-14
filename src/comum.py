@@ -18,6 +18,20 @@ def municipios():
     return pd.read_csv(os.path.join(RAIZ, "dados", "municipios.csv"))
 
 
+def grade():
+    """Pontos da grade 0,25 grau do Brasil (previsao por ponto/fazenda): celula, lat, lon, alt_modelo."""
+    g = pd.read_csv(os.path.join(RAIZ, "dados", "grade.csv"))
+    return g.rename(columns={"lat": "latitude", "lon": "longitude"})
+
+
+def para_texto(m):
+    """Matriz [pontos, dias] -> lista de textos '12.3,,4.5' (vazio = sem dado)."""
+    out = []
+    for lin in np.asarray(m, np.float64):
+        out.append(",".join("" if not np.isfinite(v) else f"{v:.1f}".rstrip("0").rstrip(".") for v in lin))
+    return out
+
+
 def baixar(url, inicio=None, fim=None, tentativas=3, timeout=120):
     h = {"Range": f"bytes={inicio}-{'' if fim is None else fim}"} if inicio is not None else {}
     for t in range(tentativas):
@@ -131,7 +145,8 @@ class Interpolador:
 
 _CACHE = {}
 def nos_pontos(msg, mun, modo="bilinear"):
-    chave = (len(msg["lats"]), len(msg["lons"]), float(msg["lats"][0]), float(msg["lons"][0]), modo)
+    chave = (len(msg["lats"]), len(msg["lons"]), float(msg["lats"][0]), float(msg["lons"][0]), modo,
+             len(mun), float(mun.latitude.values[0]))
     if chave not in _CACHE:
         mascara = np.isfinite(msg["valores"]) if modo != "bilinear" else None
         _CACHE[chave] = Interpolador(msg["lats"], msg["lons"], mun.latitude.values, mun.longitude.values, modo, mascara)

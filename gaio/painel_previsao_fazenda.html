@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Germinare - Previsão na Fazenda</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <style>
+    :root {
+      --laranja: #EA6200; --laranja-2: #E26612; --laranja-claro: #FADBC7; --preto: #0c0c0c;
+      --texto: #1d1d1f; --texto-2: #6b6b70; --fundo: #f4f4f5; --card: #fff; --borda: #e4e4e7;
+      --sombra: 0 3px 14px rgba(0,0,0,.07); --raio: 13px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--fundo); color: var(--texto); font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+    body { padding: 0 0 24px; }
+    button, select, input { font: inherit; }
+
+    .topbar { background: radial-gradient(120% 140% at 100% 100%, #3a1d00 0%, var(--preto) 55%); padding: 16px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-bottom: 4px solid var(--laranja); }
+    .topbar img { height: 38px; display: block; }
+    .topbar .t { color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; }
+    .topbar .s { color: #b9b9bf; font-size: 12px; }
+    .wrap { max-width: 1500px; margin: 0 auto; padding: 16px 18px; }
+
+    .card { background: var(--card); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+    .filtros { padding: 14px 16px; margin-bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; align-items: start; border-top: 4px solid var(--laranja); }
+    .col { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+    .campo label { display: block; margin: 0 0 5px 2px; font-size: 11px; color: #4a4a50; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+    .campo select, .campo input[type=search], .campo input[type=text], .campo input[type=number] { width: 100%; height: 38px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; padding: 0 11px; font-size: 13px; outline: none; min-width: 0; }
+    .campo select:focus, .campo input:focus { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(238,124,0,.13); }
+    .linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .linha > input { flex: 1 1 180px; }
+    .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .dica { font-size: 11.5px; color: var(--texto-2); margin: 5px 2px 0; }
+    .resultados { margin-top: 6px; border: 1px solid var(--borda); border-radius: 8px; max-height: 150px; overflow: auto; display: none; }
+    .resultados button { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 7px 10px; font-size: 12.5px; cursor: pointer; border-bottom: 1px solid #f0f0f2; }
+    .resultados button:hover { background: var(--laranja-claro); }
+    .check { text-transform: none !important; font-weight: 500 !important; letter-spacing: 0 !important; display: flex !important; gap: 7px; align-items: flex-start; font-size: 12px !important; color: #4a4a50; cursor: pointer; margin: 0 !important; }
+    .check input { accent-color: var(--laranja); margin-top: 2px; }
+    .ponto { background: #fff7f1; border: 1px solid #f3b48f; border-radius: 9px; padding: 9px 11px; font-size: 12.5px; color: #5a2a00; line-height: 1.45; }
+    .ponto b { color: #8a3a00; }
+    #mapa { height: 360px; width: 100%; border-radius: 10px; border: 1px solid var(--borda); background: #e9eef2; }
+    .acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn { border: 1px solid var(--laranja); background: var(--laranja); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
+    .btn.sec { background: #fff; color: var(--laranja); }
+    .btn.escuro { background: var(--preto); border-color: var(--preto); }
+    .btn.peq { padding: 0 12px; height: 38px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .status { font-size: 12.5px; color: var(--texto-2); font-weight: 600; }
+
+    .graficos { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .graficos > * { min-width: 0; }
+    .gcard { overflow: hidden; }
+    .gtopo { background: radial-gradient(120% 160% at 100% 100%, #3a1d00 0%, var(--preto) 60%); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-bottom: 3px solid var(--laranja); }
+    .gtopo img { height: 26px; }
+    .gtopo .cid { color: #fff; font-weight: 800; font-size: 17px; text-align: right; }
+    .gtopo .per { color: #b9b9bf; font-size: 12px; font-weight: 500; text-align: right; }
+    .gcorpo { padding: 10px 12px 6px; }
+    .gchart { position: relative; height: 430px; width: 100%; min-width: 0; overflow: hidden; }
+    .grodape { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 14px 12px; font-size: 11px; color: var(--texto-2); }
+    .leg { display: flex; flex-wrap: wrap; gap: 12px; }
+    .leg i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.08); }
+    .resumo { width: 100%; font-size: 12px; font-weight: 700; color: #8a3a00; }
+    .fonte { width: 100%; font-size: 10.5px; color: #8a8a90; }
+    .vazio { padding: 40px 16px; text-align: center; color: var(--texto-2); }
+    #render { position: fixed; left: -12000px; top: 0; width: 1600px; height: 700px; }
+
+    @media (max-width: 900px) { .filtros { grid-template-columns: 1fr; } #mapa { height: 300px; } }
+    @media (max-width: 600px) { .gchart { height: 330px; } .wrap { padding: 12px; } .topbar img { height: 30px; } .dupla { grid-template-columns: 1fr; } #mapa { height: 260px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img id="logoTopo" alt="Germinare" />
+    <div style="text-align:right"><div class="t">Previsão na Fazenda</div><div class="s" id="dataBase">Conectando...</div></div>
+  </header>
+
+  <main class="wrap">
+    <section class="card filtros">
+      <div class="col">
+        <div class="campo"><label>Onde fica a fazenda?</label>
+          <div class="linha">
+            <input type="search" id="fLocal" placeholder="Endereço, cidade, CEP ou coordenadas (-12.55, -55.71)" autocomplete="off" />
+            <button class="btn peq" id="btnBuscar" type="button"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
+          </div>
+          <div class="linha" style="margin-top:8px">
+            <button class="btn sec peq" id="btnGPS" type="button"><i class="fa-solid fa-location-crosshairs"></i> Usar minha localização</button>
+          </div>
+          <div class="dica">Ou clique no mapa (o marcador pode ser arrastado). Também aceita link do Google Maps.</div>
+          <div class="resultados" id="resultados"></div>
+        </div>
+        <div class="dupla">
+          <div class="campo"><label>Nome do local (opcional)</label><input type="text" id="fNome" placeholder="Ex.: Fazenda Santa Rita" /></div>
+          <div class="campo"><label>Altitude da fazenda (m)</label><input type="number" id="fAlt" placeholder="automática" step="1" /></div>
+        </div>
+        <div class="campo"><label>Previsão (dias)</label>
+          <select id="fFuturo"><option value="7">7 dias</option><option value="15" selected>15 dias</option><option value="30">30 dias</option><option value="60">60 dias</option><option value="90">90 dias</option></select>
+        </div>
+        <label class="check"><input type="checkbox" id="fCorrecao" checked> Ajustar a chuva dos dias 16 a 90 pela normal do CPTEC (MERGE)</label>
+        <label class="check"><input type="checkbox" id="fSemanal"> Chuva em média semanal após o dia 15</label>
+        <div class="ponto" id="infoPonto">Nenhum local escolhido.</div>
+      </div>
+      <div class="col"><div id="mapa"></div></div>
+      <div class="acoes">
+        <button class="btn" id="btnGerar" disabled><i class="fa-solid fa-chart-column"></i> Gerar previsão</button>
+        <button class="btn escuro" id="btnZip" disabled><i class="fa-solid fa-file-zipper"></i> Baixar todos (ZIP)</button>
+        <button class="btn sec" id="btnLimpar"><i class="fa-solid fa-xmark"></i> Limpar gráficos</button>
+        <span class="status" id="status"></span>
+      </div>
+    </section>
+
+    <section class="graficos" id="graficos"><div class="card vazio">Escolha o local da fazenda e clique em <b>Gerar previsão</b>.</div></section>
+  </main>
+  <div id="render"><canvas id="cvRender" width="1600" height="700"></canvas></div>
+
+  <script>
+    // =====================================================================================
+    // Germinare - Previsão na Fazenda (Content task do Gaio)
+    // Tabelas do Gaio (marque todas no Context da task):
+    //   T1_NOAA_ECMWF_previsao_grade  -> grade 0,25 grau do Brasil: séries diárias GFS (0-15 dias) e SEAS5 (0-90 dias) em texto
+    //   T2_COPERNICUS_altitude_grade  -> relevo a cada ~1,8 km (1 linha por faixa de latitude)
+    //   ibge_municipios, clima_c4_hist_anual -> município mais próximo e normal de chuva CPTEC (MERGE)
+    // Regras do Gaio: UM filter() por consulta; limit <= 9999.
+    const T_GRADE = 'T1_NOAA_ECMWF_previsao_grade', T_ALT = 'T2_COPERNICUS_altitude_grade';
+    const T_MUN = 'ibge_municipios', T_PACK = 'clima_c4_hist_anual';
+    const LIMITE = 9999;
+    const ALT_N = 6, ALT_O = -75, ALT_PX = 60;      // grade de altitude: origem 6N 75W, 60 pontos por grau
+    const GRADIENTE = -0.0065;                      // °C por metro (a temperatura cai ~0,65 °C a cada 100 m)
+    // =====================================================================================
+    const LOGO = 'data:image/png;base64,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';
+    const COR = { laranja: '#EA6200', laranja2: '#E26612', claro: '#FADBC7', preto: '#0c0c0c', cinza: '#4a4a50' };
+    const BANDAS = [
+      { de: -99, ate: 5, cor: 'rgba(12,12,12,.06)', nome: 'Risco de geada (abaixo de 5 °C)' },
+      { de: 35, ate: 99, cor: 'rgba(234,98,0,.08)', nome: 'Calor, acima de 35 °C' }
+    ];
+    const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const MAX_GRAFICOS = 20;
+
+    let MUN = [], PONTO = null, MAPA = null, MARCADOR = null, RESULT = [], CHARTS = [], NORMAIS = {}, SEQ = 0;
+    const logoImg = new Image(); logoImg.src = LOGO;
+    const el = id => document.getElementById(id);
+    const num = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
+    const d10 = v => String(v).slice(0, 10);
+    const fmt = (v, d = 1) => v == null ? '–' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const isoDia = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const rotulo = s => `${s.slice(8)} ${MESES[+s.slice(5, 7) - 1]}`;
+    const dataBR = s => `${s.slice(8)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+    const semAcento = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const nomeArquivo = s => ('clima_' + s.titulo).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_') + '.png';
+    const cl = (v, a, b) => Math.min(b, Math.max(a, v));
+    const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+    const msgErro = e => (e && e.message) || String(e);
+    const coordTxt = (la, lo) => `${la.toFixed(4).replace('.', ',')}, ${lo.toFixed(4).replace('.', ',')}`;
+
+    try { Chart.defaults.font.family = "Inter, system-ui, sans-serif"; Chart.defaults.color = '#4a4a50'; } catch (e) {}
+
+    async function consultar(tabela, campos, filtro, limite) {
+      let q = context.query.select(campos).from(tabela);
+      if (filtro) q = q.filter(filtro[0], filtro[1], filtro[2]);
+      q = q.limit(Math.min(limite || LIMITE, LIMITE));
+      const r = await q.run();
+      return Array.isArray(r) ? r : (r && Array.isArray(r.data) ? r.data : []);
+    }
+
+    function distKm(a1, o1, a2, o2) {
+      const R = 6371, r = Math.PI / 180, da = (a2 - a1) * r, dO = (o2 - o1) * r;
+      const h = Math.sin(da / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+    const maisProximos = (la, lo, n) => MUN.map(m => ({ m, d: distKm(la, lo, m.lat, m.lon) })).sort((a, b) => a.d - b.d).slice(0, n);
+
+    // ---------------- carga inicial ----------------
+    async function carregarBase() {
+      const [mun, info] = await Promise.all([
+        consultar(T_MUN, ['codigo_ibge', 'nome', 'uf', 'latitude', 'longitude']).catch(() => []),
+        consultar(T_GRADE, ['data_ini', 'rodada_gfs', 'rodada_seas5'], null, 1)
+      ]);
+      MUN = mun.map(x => ({ cod: String(x.codigo_ibge), nome: String(x.nome || ''), uf: String(x.uf || ''), lat: num(x.latitude), lon: num(x.longitude) }))
+        .filter(m => m.lat != null && m.lon != null);
+      if (!info.length) throw new Error('tabela ' + T_GRADE + ' vazia (rode o Python previsao_fazenda)');
+      const i = info[0], s5 = String(i.rodada_seas5 || '');
+      el('dataBase').textContent = `Previsão de ${dataBR(d10(i.data_ini))} · GFS ${dataBR(d10(i.rodada_gfs))}` + (s5 ? ` · SEAS5 ${s5.slice(5, 7)}/${s5.slice(0, 4)}` : ' · SEAS5 indisponível (só 15 dias)');
+    }
+
+    // ---------------- escolha do local ----------------
+    function lerCoord(t) {
+      t = String(t).trim();
+      const g = t.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);          // "-12.55,-55.71" e links do Google Maps
+      let a, b;
+      if (g) { a = +g[1]; b = +g[2]; }
+      else {
+        const dms = t.match(/(\d{1,2})[°º]\s*(\d{1,2})?['’′]?\s*(\d{1,2}(?:[.,]\d+)?)?["”″]?\s*([NSns])[\s,;]+(\d{1,3})[°º]\s*(\d{1,2})?['’′]?\s*(\d{1,2}(?:[.,]\d+)?)?["”″]?\s*([EWOLewol])/);
+        if (dms) {
+          const g2 = (d, m, s) => +d + (+(m || 0)) / 60 + (+(String(s || 0).replace(',', '.'))) / 3600;
+          a = g2(dms[1], dms[2], dms[3]) * (/[Ss]/.test(dms[4]) ? -1 : 1);
+          b = g2(dms[5], dms[6], dms[7]) * (/[WwOo]/.test(dms[8]) ? -1 : 1);
+        } else {
+          const p = t.includes(';') ? t.split(';') : t.split(/\s+/);
+          if (p.length !== 2) return null;
+          a = Number(p[0].trim().replace(',', '.')); b = Number(p[1].trim().replace(',', '.'));
+        }
+      }
+      if (!isFinite(a) || !isFinite(b)) return null;
+      if (a < -75 && b > -40 && b < 10) [a, b] = [b, a];              // digitou longitude primeiro
+      return [a, b];
+    }
+
+    function mostrarResultados(lista) {
+      const box = el('resultados');
+      if (!lista || lista.length < 2) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.innerHTML = lista.map((r, i) => `<button type="button" data-i="${i}">${r.nome}</button>`).join('');
+      box.style.display = 'block';
+      box.onclick = e => { const b = e.target.closest('button'); if (!b) return; const r = lista[+b.dataset.i]; definirPonto(r.lat, r.lon, 'busca', r.curto); };
+    }
+
+    async function nominatim(q) {
+      const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=br&limit=6&accept-language=pt-BR&q=' + encodeURIComponent(q);
+      const r = await fetch(u, { headers: { 'Accept': 'application/json' } });
+      if (!r.ok) throw new Error('busca de endereço indisponível');
+      return (await r.json()).map(x => ({ lat: +x.lat, lon: +x.lon, nome: x.display_name, curto: String(x.name || x.display_name.split(',')[0]) }));
+    }
+
+    function cidadeLocal(q) {                    // "Sorriso", "Sorriso - MT", "Sorriso/MT" direto na lista do IBGE
+      const m = String(q).match(/^(.+?)\s*[-\/,]\s*([A-Za-z]{2})$/);
+      const nome = semAcento(m ? m[1] : q).trim(), uf = m ? m[2].toUpperCase() : null;
+      return MUN.filter(x => semAcento(x.nome) === nome && (!uf || x.uf === uf))
+        .map(x => ({ lat: x.lat, lon: x.lon, nome: `${x.nome}/${x.uf} (sede do município)`, curto: `${x.nome}/${x.uf}` }));
+    }
+
+    async function buscarLocal() {
+      const q = el('fLocal').value.trim();
+      if (!q) return;
+      mostrarResultados(null);
+      const c = lerCoord(q);
+      if (c) return definirPonto(c[0], c[1], 'coord');
+      el('status').textContent = 'Buscando...';
+      try {
+        if (/^\d{5}-?\d{3}$/.test(q)) {                         // CEP
+          const r = await (await fetch(`https://viacep.com.br/ws/${q.replace('-', '')}/json/`)).json();
+          if (r.erro) throw new Error('CEP não encontrado');
+          let lista = [];
+          try { lista = await nominatim([r.logradouro, r.bairro, r.localidade, r.uf].filter(Boolean).join(', ')); } catch (e) {}
+          if (!lista.length) { try { lista = await nominatim(`${r.localidade}, ${r.uf}`); } catch (e) {} }
+          if (!lista.length) { const m = MUN.find(x => x.cod === String(r.ibge)); if (m) lista = [{ lat: m.lat, lon: m.lon, nome: `${m.nome}/${m.uf}`, curto: `${m.nome}/${m.uf}` }]; }
+          if (!lista.length) throw new Error('não achei a localização do CEP');
+          el('status').textContent = '';
+          return definirPonto(lista[0].lat, lista[0].lon, 'busca', r.localidade + '/' + r.uf);
+        }
+        let lista = cidadeLocal(q);
+        if (!lista.length) { try { lista = await nominatim(q); } catch (e) { if (!lista.length) throw e; } }
+        if (!lista.length) throw new Error('nada encontrado para "' + q + '"');
+        el('status').textContent = lista.length > 1 ? 'Confira abaixo se é o local certo (há outros resultados).' : '';
+        mostrarResultados(lista);
+        definirPonto(lista[0].lat, lista[0].lon, 'busca', lista[0].curto);
+      } catch (e) { el('status').textContent = 'Busca: ' + msgErro(e); }
+    }
+
+    function usarGPS() {
+      if (!navigator.geolocation) { el('status').textContent = 'Este navegador não informa a localização.'; return; }
+      el('status').textContent = 'Pedindo a localização...';
+      navigator.geolocation.getCurrentPosition(
+        p => { el('status').textContent = ''; definirPonto(p.coords.latitude, p.coords.longitude, 'gps', 'Minha localização'); },
+        e => { el('status').textContent = 'Não foi possível pegar a localização (' + (e.code === 1 ? 'permissão negada ou bloqueada pelo Gaio' : e.message) + '). Use o mapa ou digite as coordenadas.'; },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    }
+
+    async function altitudeDEM(la, lo) {
+      const lin = Math.floor((ALT_N - la) * ALT_PX), col = Math.floor((lo - ALT_O) * ALT_PX);
+      if (lin < 0 || lin >= 2400 || col < 0) return null;
+      const r = await consultar(T_ALT, ['valores'], ['linha', 'eq', String(lin)], 1);
+      return r.length ? num(String(r[0].valores).split(',')[col]) : null;
+    }
+
+    async function definirPonto(la, lo, origem, sugestao) {
+      la = Number(la); lo = Number(lo);
+      if (!(la >= -34.5 && la <= 5.8 && lo >= -74.5 && lo <= -28)) { el('status').textContent = 'Esse ponto está fora do Brasil.'; return; }
+      const id = ++SEQ;
+      PONTO = { lat: la, lon: lo, sugestao: sugestao || '' };
+      if (MAPA && window.L) {
+        if (!MARCADOR) { MARCADOR = L.marker([la, lo], { draggable: true }).addTo(MAPA); MARCADOR.on('dragend', () => { const p = MARCADOR.getLatLng(); definirPonto(p.lat, p.lng, 'mapa'); }); }
+        else MARCADOR.setLatLng([la, lo]);
+        if (origem !== 'mapa') MAPA.setView([la, lo], Math.max(MAPA.getZoom(), 11));
+      }
+      el('btnGerar').disabled = false;
+      const viz = maisProximos(la, lo, 1)[0];
+      PONTO.perto = viz ? `${viz.m.nome}/${viz.m.uf}` : '';
+      PONTO.distSede = viz ? viz.d : null;
+      desenharInfo('buscando a altitude...');
+      let alt = null;
+      try { alt = await altitudeDEM(la, lo); } catch (e) { console.error(e); }
+      if (id !== SEQ) return;                         // escolheu outro ponto enquanto carregava
+      el('fAlt').value = alt != null ? Math.round(alt) : '';
+      desenharInfo(alt != null ? '' : 'altitude não encontrada: informe se souber');
+    }
+
+    function desenharInfo(extra) {
+      if (!PONTO) { el('infoPonto').textContent = 'Nenhum local escolhido.'; return; }
+      const alt = num(el('fAlt').value);
+      el('infoPonto').innerHTML = `<b>Ponto:</b> ${coordTxt(PONTO.lat, PONTO.lon)}` + (alt != null ? ` · <b>${Math.round(alt)} m</b>` : '') +
+        (PONTO.perto ? `<br>A ${fmt(PONTO.distSede, 0)} km da sede de ${PONTO.perto}` : '') + (extra ? `<br><i>${extra}</i>` : '');
+    }
+
+    // ---------------- previsão no ponto ----------------
+    const CAMPOS = ['gfs_tmax', 'gfs_tmin', 'gfs_chuva', 'ctrl_tmax', 'ctrl_tmin', 'ctrl_chuva', 's5_chuva'];
+    async function celula(chave) {
+      const r = await consultar(T_GRADE, ['celula', 'alt_modelo', 'data_ini', 'rodada_gfs', 'rodada_seas5', ...CAMPOS], ['celula', 'eq', chave], 1);
+      return r[0] || null;
+    }
+
+    async function gradeNoPonto(la, lo) {
+      // os 4 pontos da grade (0,25 grau) em volta da fazenda e os pesos da interpolação bilinear
+      const a0 = Math.floor(la * 4), o0 = Math.floor(lo * 4), wy = la * 4 - a0, wx = lo * 4 - o0;
+      const cel = [[a0, o0, (1 - wy) * (1 - wx)], [a0, o0 + 1, (1 - wy) * wx], [a0 + 1, o0, wy * (1 - wx)], [a0 + 1, o0 + 1, wy * wx]];
+      const linhas = await Promise.all(cel.map(c => celula(`${c[0]}_${c[1]}`).catch(() => null)));
+      const ok = [];
+      cel.forEach((c, i) => { if (linhas[i]) { const s = {}; CAMPOS.forEach(k => { s[k] = String(linhas[i][k] || '').split(',').map(num); }); ok.push({ w: c[2] + 1e-6, r: linhas[i], s }); } });
+      if (!ok.length) throw new Error('sem previsão para esse ponto (a grade cobre só o território brasileiro)');
+      const val = (k, i) => { let t = 0, w = 0; ok.forEach(x => { const v = x.s[k][i]; if (v != null) { t += v * x.w; w += x.w; } }); return w ? t / w : null; };
+      let am = 0, aw = 0; ok.forEach(x => { const v = num(x.r.alt_modelo); if (v != null) { am += v * x.w; aw += x.w; } });
+      const r0 = ok[0].r;
+      return { val, altModelo: aw ? am / aw : null, dataIni: d10(r0.data_ini), rodGfs: d10(r0.rodada_gfs), rodS5: String(r0.rodada_seas5 || '') };
+    }
+
+    async function normalMun(cod) {
+      if (NORMAIS[cod]) return NORMAIS[cod];
+      const r = await consultar(T_PACK, ['ano', 'chuva'], ['chave', 'eq', String(cod)], 60);
+      const s = new Array(368).fill(0), n = new Array(368).fill(0), m = [], o = [];
+      r.forEach(x => String(x.chuva || '').split(',').forEach((v, i) => { const z = num(v); if (z != null && i < 366) { s[i + 1] += z; n[i + 1]++; } }));
+      for (let d = 1; d <= 366; d++) m[d] = n[d] ? s[d] / n[d] : null;
+      for (let d = 1; d <= 366; d++) { let t = 0, c = 0; for (let k = -7; k <= 7; k++) { const e = ((d - 1 + k) % 366 + 366) % 366 + 1; if (m[e] != null) { t += m[e]; c++; } } o[d] = c >= 5 ? t / c : null; }
+      return NORMAIS[cod] = o;
+    }
+
+    async function normalPonto(la, lo) {
+      // normal diária de chuva (CPTEC MERGE) dos 3 municípios mais próximos, ponderada pela distância
+      const viz = maisProximos(la, lo, 3);
+      if (!viz.length) return null;
+      const ns = await Promise.all(viz.map(v => normalMun(v.m.cod).catch(() => null)));
+      const o = [];
+      for (let d = 1; d <= 366; d++) {
+        let t = 0, w = 0;
+        viz.forEach((v, i) => { const x = ns[i] && ns[i][d]; if (x != null) { const p = 1 / Math.max(v.d, 1) ** 2; t += x * p; w += p; } });
+        o[d] = w ? t / w : null;
+      }
+      return o.some(v => v != null) ? o : null;
+    }
+    const doy = s => { const y = +s.slice(0, 4); return Math.round((Date.UTC(y, +s.slice(5, 7) - 1, +s.slice(8, 10)) - Date.UTC(y, 0, 1)) / 864e5) + 1; };
+
+    async function dadosPonto(p, futuro) {
+      const usarCorr = !!el('fCorrecao').checked;
+      const [G, normal] = await Promise.all([gradeNoPonto(p.lat, p.lon), normalPonto(p.lat, p.lon).catch(() => null)]);
+      const alt = num(p.alt), dT = (alt != null && G.altModelo != null) ? GRADIENTE * (alt - G.altModelo) : 0;
+      const ini = new Date(G.dataIni + 'T12:00:00'), dia = i => { const d = new Date(ini); d.setDate(d.getDate() + i); return isoDia(d); };
+      const gx = i => i <= 15 ? G.val('gfs_tmax', i) : null, gn = i => i <= 15 ? G.val('gfs_tmin', i) : null, gp = i => i <= 15 ? G.val('gfs_chuva', i) : null;
+      // dias 16-90: membro de controle do SEAS5, emendado ao GFS pela diferença média de temperatura nos dias 9-15
+      const ex = [], en = [];
+      for (let i = 9; i <= 15; i++) {
+        const a = gx(i), b = G.val('ctrl_tmax', i), c = gn(i), d = G.val('ctrl_tmin', i);
+        if (a != null && b != null) ex.push(a - b); if (c != null && d != null) en.push(c - d);
+      }
+      const ox = cl(media(ex), -5, 5), on = cl(media(en), -5, 5);
+      const L0 = [], L1 = [];
+      for (let i = 0; i <= 90; i++) {
+        const d = dia(i), nor = normal ? normal[doy(d)] : null;
+        if (gx(i) != null || gn(i) != null || gp(i) != null) {
+          const ch = gp(i);
+          L0.push({ d, i, tmax: gx(i), tmin: gn(i), p: ch == null ? null : Math.max(0, ch), bruta: ch == null ? null : Math.max(0, ch), n: nor });
+        } else {
+          const tx = G.val('ctrl_tmax', i), tn = G.val('ctrl_tmin', i), br = G.val('ctrl_chuva', i), mm = G.val('s5_chuva', i);
+          if (tx == null && tn == null && br == null) continue;
+          L1.push({ d, i, tmax: tx == null ? null : tx + ox, tmin: tn == null ? null : tn + on, bruta: br == null ? null : Math.max(0, br), n: nor,
+            _m: mm == null ? (br == null ? 0 : Math.max(0, br)) : Math.max(0, mm), _b: Math.floor((i - 16) / 7) });
+        }
+      }
+      // chuva de cada bloco de 7 dias: total da média do SEAS5 puxado metade do caminho para a normal MERGE
+      const B = {};
+      L1.forEach(r => { const b = B[r._b] = B[r._b] || { m: 0, n: 0, b: 0, temN: false }; b.m += r._m; b.b += r.bruta || 0; if (r.n != null) { b.n += r.n; b.temN = true; } });
+      L1.forEach(r => {
+        const b = B[r._b], mult = cl(Math.sqrt((b.n + 0.5) / (b.m + 0.5)), 0.6, 1.6), alvo = b.m * ((b.temN && r.n != null) ? mult : 1);
+        const fat = b.b >= 1 ? cl(alvo / b.b, 0.25, 4) : 1;
+        r.p = r.bruta == null ? null : (usarCorr ? r.bruta * fat : r.bruta);
+      });
+      const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+      const fim = new Date(hoje); fim.setDate(fim.getDate() + futuro);
+      const dIni = isoDia(hoje), dFim = isoDia(fim);
+      const linhas = L0.concat(L1).filter(l => l.d >= dIni && l.d <= dFim).sort((a, b) => a.d < b.d ? -1 : 1).map(l => ({
+        d: l.d, k: Math.round((new Date(l.d + 'T12:00:00') - hoje) / 864e5), tmax: l.tmax == null ? null : l.tmax + dT, tmin: l.tmin == null ? null : l.tmin + dT,
+        p: l.p, n: l.n, bruta: l.bruta }));
+      if (!linhas.length) throw new Error('sem previsão a partir de hoje (atualize o Python previsao_fazenda no Gaio)');
+      // semanal: depois do dia 15, cada semana mostra a média diária
+      const semanal = !!el('fSemanal').checked;
+      if (semanal) {
+        const grupos = {};
+        linhas.forEach(l => { if (l.k >= 16) (grupos[Math.floor((l.k - 16) / 7)] = grupos[Math.floor((l.k - 16) / 7)] || []).push(l); });
+        Object.values(grupos).forEach(g => {
+          const ps = g.map(l => l.p).filter(v => v != null), ns = g.map(l => l.n).filter(v => v != null);
+          if (ps.length < 3) return;
+          const mp = media(ps), mn = ns.length ? media(ns) : null;
+          g.forEach(l => { if (l.p == null) return; l.pOrig = l.p; l.p = mp; l.anom = (mn != null && mn > 0.3) ? mp / mn - 1 : null; });
+        });
+      }
+      const titulo = (el('fNome').value.trim() || p.sugestao || 'Ponto ' + coordTxt(p.lat, p.lon));
+      const sub = [coordTxt(p.lat, p.lon), alt != null ? `${Math.round(alt)} m` : null, p.perto ? `a ${fmt(p.distSede, 0)} km de ${p.perto}` : null].filter(Boolean).join(' · ');
+      return { titulo, sub, linhas, futuro, temNormal: linhas.some(l => l.n != null), semanal, usarCorr, dT, alt, altModelo: G.altModelo, temS5: !!G.rodS5 };
+    }
+
+    // ---------------- gráfico ----------------
+    const pluginFundo = {
+      id: 'fundoGerminare',
+      beforeDatasetsDraw(chart) {
+        const { ctx, chartArea: a, scales } = chart; const yT = scales.yT, x = scales.x, L = chart.$linhas;
+        if (!a || !L) return;
+        ctx.save();
+        BANDAS.forEach(b => {
+          const top = yT.getPixelForValue(Math.min(b.ate, yT.max)), bot = yT.getPixelForValue(Math.max(b.de, yT.min));
+          if (b.ate > yT.min && b.de < yT.max) { ctx.fillStyle = b.cor; ctx.fillRect(a.left, top, a.right - a.left, bot - top); }
+        });
+        const i16 = L.findIndex(l => l.k === 16);     // linha pontilhada onde termina o GFS (15 dias) e começa o SEAS5
+        if (i16 > 0) {
+          const xs = (x.getPixelForValue(i16 - 1) + x.getPixelForValue(i16)) / 2;
+          ctx.strokeStyle = 'rgba(12,12,12,.35)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(xs, a.top); ctx.lineTo(xs, a.bottom); ctx.stroke(); ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+    };
+
+    function configGrafico(serie, exportar) {
+      const L = serie.linhas;
+      const ts = L.flatMap(l => [l.tmax, l.tmin]).filter(v => v != null);
+      const tMin = ts.length ? Math.min(...ts) : 10, tMax = ts.length ? Math.max(...ts) : 35;
+      const yTmin = Math.min(-5, Math.floor((tMin - 3) / 5) * 5), yTmax = Math.ceil((tMax + 2) / 5) * 5;
+      const pMax = Math.max(5, ...L.map(l => l.p || 0));
+      const yPmax = Math.ceil(pMax * 2.6 / 10) * 10;
+      const estreito = !exportar && window.innerWidth < 700;
+      const pr = exportar ? 3.2 : (L.length <= 40 ? (estreito ? 1.5 : 3) : (estreito ? 0 : 2));
+      const fonte = exportar ? 15 : 11;
+      const larg = exportar ? 1480 : Math.min(window.innerWidth, 1500) - 140;
+      const maxRot = Math.max(8, Math.floor(larg / (exportar ? 26 : 24)));
+      const passoX = Math.max(1, Math.ceil(L.length / maxRot));
+      return {
+        data: { labels: L.map(l => rotulo(l.d)), datasets: [
+          { type: 'bar', label: 'Precipitação (mm)', data: L.map(l => l.p), yAxisID: 'yP', order: 3, borderRadius: 3,
+            backgroundColor: COR.claro, borderColor: COR.laranja2, borderWidth: exportar ? 1.5 : 1, maxBarThickness: 28 },
+          { type: 'line', label: 'Temperatura máxima (°C)', data: L.map(l => l.tmax), yAxisID: 'yT', order: 1, borderColor: COR.laranja, backgroundColor: COR.laranja,
+            borderWidth: exportar ? 3.5 : 2.5, pointRadius: pr, pointBackgroundColor: '#fff', pointBorderWidth: exportar ? 2 : 1.5, tension: 0, spanGaps: true },
+          { type: 'line', label: 'Temperatura mínima (°C)', data: L.map(l => l.tmin), yAxisID: 'yT', order: 2, borderColor: COR.preto, backgroundColor: COR.preto,
+            borderWidth: exportar ? 3.5 : 2.5, pointRadius: pr, pointBackgroundColor: '#fff', pointBorderWidth: exportar ? 2 : 1.5, tension: 0, spanGaps: true }
+        ] },
+        options: {
+          responsive: !exportar, maintainAspectRatio: false, animation: exportar ? false : { duration: 400 }, devicePixelRatio: exportar ? 1 : undefined,
+          interaction: { mode: 'index', intersect: false },
+          layout: { padding: exportar ? { left: 14, right: 14, top: 8, bottom: 4 } : 0 },
+          plugins: {
+            legend: { position: 'bottom', labels: { sort: (x, y) => x.datasetIndex - y.datasetIndex, usePointStyle: true, boxWidth: exportar ? 12 : 8, padding: exportar ? 26 : 14, font: { size: fonte, weight: '600' } } },
+            tooltip: { callbacks: {
+              title: it => { const l = L[it[0].dataIndex]; return dataBR(l.d) + (l.k === 0 ? ' (hoje)' : ` (+${l.k} dia${l.k > 1 ? 's' : ''})`); },
+              label: c => { const l = L[c.dataIndex]; let t = `${c.dataset.label}: ${fmt(c.parsed.y, 1)}`;
+                if (c.dataset.type === 'bar' && l.pOrig != null) t += ' (média da semana)'; return t; },
+              afterBody: it => { const l = L[it[0].dataIndex]; return l.anom != null ? ['Semana vs normal local: ' + (l.anom >= 0 ? '+' : '') + fmt(l.anom * 100, 0) + '%'] : []; } } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxRotation: 50, minRotation: L.length > 15 ? 45 : 0, autoSkip: false, font: { size: fonte - 1 },
+              callback: (v, i) => (i % passoX === 0 || i === L.length - 1 && i % passoX >= passoX / 2) ? rotulo(L[i].d) : '' } },
+            yP: { position: 'left', min: 0, max: yPmax, grid: { color: '#ececef' },
+              title: { display: !estreito, text: 'Chuva (mm)', color: COR.laranja2, font: { size: fonte, weight: '700' } },
+              ticks: { stepSize: 10, callback: v => v + ' mm', color: COR.laranja2, font: { size: fonte - 1 } } },
+            yT: { position: 'right', min: yTmin, max: yTmax, grid: { drawOnChartArea: false },
+              title: { display: !estreito, text: 'Temperatura (°C)', color: COR.preto, font: { size: fonte, weight: '700' } },
+              ticks: { stepSize: 5, callback: v => v + ' °C', font: { size: fonte - 1 }, color: ctx => ctx.tick.value >= 35 ? COR.laranja : COR.cinza } }
+          }
+        },
+        plugins: [pluginFundo]
+      };
+    }
+
+    function novoChart(canvas, serie, exportar) {
+      const ch = new Chart(canvas.getContext('2d'), configGrafico(serie, exportar));
+      ch.$linhas = serie.linhas; ch.update('none');
+      return ch;
+    }
+
+    function resumoChuva(s) {
+      if (!s.temNormal) return '';
+      const seg = (a, b, nome) => {
+        let f = 0, n = 0, c = 0;
+        s.linhas.forEach(l => { if (l.k >= a && l.k <= b && l.p != null && l.n != null) { f += (l.pOrig != null ? l.pOrig : l.p); n += l.n; c++; } });
+        if (c < 3 || n < 0.5) return '';
+        const pc = (f / n - 1) * 100;
+        return `${nome}: ${fmt(f, 0)} mm (normal ${fmt(n, 0)} mm, ${pc >= 0 ? '+' : ''}${fmt(pc, 0)}%)`;
+      };
+      const t = [seg(0, 15, 'Dias 0-15'), seg(16, 999, 'Dia 16 em diante')].filter(Boolean).join(' · ');
+      return t ? 'Precipitação vs normal MERGE · ' + t : '';
+    }
+
+    function textoFonte(s) {
+      const alt = s.alt != null && s.altModelo != null
+        ? `Temperatura corrigida pela altitude (fazenda ${Math.round(s.alt)} m, modelo ${Math.round(s.altModelo)} m: ${Math.abs(s.dT) < 0.05 ? '' : (s.dT > 0 ? '+' : '')}${fmt(Math.abs(s.dT) < 0.05 ? 0 : s.dT, 1)} °C). `
+        : 'Sem correção de altitude. ';
+      return 'Fonte: NOAA GFS (até 15 dias)' + (s.temS5 ? ' e ECMWF SEAS5 (16-90 dias)' : '') + ', interpolados no ponto. ' + alt +
+        (s.usarCorr && s.temNormal && s.temS5 ? 'Chuva 16-90 dias ajustada pela normal CPTEC MERGE. ' : '') + 'Germinare';
+    }
+
+    const legendaBandasHTML = () => BANDAS.map(b => `<span><i style="background:${b.cor}"></i>${b.nome}</span>`).join('');
+    const periodo = s => `Previsão de ${dataBR(s.linhas[0].d)} a ${dataBR(s.linhas[s.linhas.length - 1].d)}`;
+
+    function desenharCards() {
+      CHARTS.forEach(c => c.destroy()); CHARTS = [];
+      if (!RESULT.length) { el('graficos').innerHTML = '<div class="card vazio">Escolha o local da fazenda e clique em <b>Gerar previsão</b>.</div>'; return; }
+      el('graficos').innerHTML = RESULT.map((s, i) => `
+        <article class="card gcard">
+          <div class="gtopo"><img src="${LOGO}" alt="Germinare"><div><div class="cid">${s.titulo}</div><div class="per">${periodo(s)} · ${s.sub}</div></div></div>
+          <div class="gcorpo"><div class="gchart"><canvas id="cv${i}"></canvas></div></div>
+          <div class="grodape">${resumoChuva(s) ? `<div class="resumo">${resumoChuva(s)}</div>` : ''}<div class="leg">${legendaBandasHTML()}</div>
+            <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" data-baixar="${i}"><i class="fa-solid fa-download"></i> Baixar PNG</button>
+            <button class="btn sec" data-remover="${i}" title="Remover"><i class="fa-solid fa-trash"></i></button></span>
+            <div class="fonte">${textoFonte(s)}</div></div>
+        </article>`).join('');
+      RESULT.forEach((s, i) => CHARTS.push(novoChart(el('cv' + i), s, false)));
+      setTimeout(() => CHARTS.forEach(c => c.resize()), 60);
+    }
+
+    // ---------------- exportação PNG ----------------
+    function textoAjustado(ctx, txt, maxW) { let t = txt; while (ctx.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2); return t === txt ? t : t + '…'; }
+
+    async function gerarPNG(s) {
+      const W = 1600, HC = 700, HT = 128, HR = 96, H = HT + HC + HR;
+      const cv = el('cvRender'); cv.width = W; cv.height = HC;
+      const ch = novoChart(cv, s, true);
+      const out = document.createElement('canvas'); out.width = W; out.height = H;
+      const g = out.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      const grad = g.createRadialGradient(W, HT, 10, W, HT, W * 0.75);
+      grad.addColorStop(0, '#3a1d00'); grad.addColorStop(1, COR.preto);
+      g.fillStyle = grad; g.fillRect(0, 0, W, HT);
+      g.fillStyle = COR.laranja; g.fillRect(0, HT - 6, W, 6);
+      if (logoImg.complete && logoImg.naturalWidth) { const lh = 58, lw = logoImg.naturalWidth * lh / logoImg.naturalHeight; g.drawImage(logoImg, 40, (HT - 6 - lh) / 2, lw, lh); }
+      g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = '800 36px Inter, system-ui, sans-serif';
+      g.fillText(textoAjustado(g, s.titulo, 900), W - 40, 56);
+      g.fillStyle = '#c4c4ca'; g.font = '500 19px Inter, system-ui, sans-serif';
+      g.fillText(textoAjustado(g, `${periodo(s)} · ${s.sub}`, 1100), W - 40, 92);
+      g.drawImage(cv, 0, HT);
+      const y0 = HT + HC; g.fillStyle = '#f6f6f7'; g.fillRect(0, y0, W, HR);
+      g.font = '600 15px Inter, system-ui, sans-serif'; g.textAlign = 'left'; let x = 40;
+      BANDAS.forEach(b => {
+        g.fillStyle = b.cor; g.fillRect(x, y0 + 18, 16, 16); g.strokeStyle = 'rgba(0,0,0,.12)'; g.strokeRect(x, y0 + 18, 16, 16);
+        g.fillStyle = '#4a4a50'; g.fillText(b.nome, x + 24, y0 + 31); x += 24 + g.measureText(b.nome).width + 34;
+      });
+      const txtRes = resumoChuva(s);
+      if (txtRes) { g.textAlign = 'right'; g.fillStyle = '#8a3a00'; g.font = '700 14px Inter, system-ui, sans-serif'; g.fillText(textoAjustado(g, txtRes, 760), W - 40, y0 + 31); g.textAlign = 'left'; }
+      g.fillStyle = '#8a8a90'; g.font = '500 13px Inter, system-ui, sans-serif';
+      g.fillText(textoAjustado(g, textoFonte(s), W - 80), 40, y0 + 60);
+      g.fillText('Gerado em ' + new Date().toLocaleString('pt-BR').slice(0, 17), 40, y0 + 82);
+      ch.destroy();
+      return await new Promise(res => out.toBlob(res, 'image/png'));
+    }
+
+    function baixarBlob(blob, nome) {
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    async function baixarUm(i) { baixarBlob(await gerarPNG(RESULT[i]), nomeArquivo(RESULT[i])); }
+
+    async function baixarTodos() {
+      if (!RESULT.length) return;
+      el('btnZip').disabled = true;
+      try {
+        if (typeof JSZip !== 'undefined') {
+          const zip = new JSZip(), usados = {};
+          for (let i = 0; i < RESULT.length; i++) {
+            el('status').textContent = `Gerando imagem ${i + 1}/${RESULT.length}...`;
+            let n = nomeArquivo(RESULT[i]); if (usados[n]) n = n.replace('.png', `_${i}.png`); usados[n] = 1;
+            zip.file(n, await gerarPNG(RESULT[i]));
+          }
+          el('status').textContent = 'Compactando...';
+          baixarBlob(await zip.generateAsync({ type: 'blob' }), `previsao_fazendas_${isoDia(new Date())}.zip`);
+        } else {
+          for (let i = 0; i < RESULT.length; i++) { await baixarUm(i); await new Promise(r => setTimeout(r, 700)); }
+        }
+        el('status').textContent = `${RESULT.length} gráfico(s) baixado(s).`;
+      } catch (e) { console.error(e); el('status').textContent = 'Erro ao gerar as imagens: ' + msgErro(e); }
+      el('btnZip').disabled = false;
+    }
+
+    // ---------------- geração ----------------
+    async function gerar() {
+      if (!PONTO) { el('status').textContent = 'Escolha o local primeiro.'; return; }
+      el('btnGerar').disabled = true; el('status').textContent = 'Calculando a previsão no ponto...';
+      try {
+        const s = await dadosPonto({ ...PONTO, alt: el('fAlt').value }, +el('fFuturo').value);
+        RESULT.unshift(s); if (RESULT.length > MAX_GRAFICOS) RESULT.pop();
+        desenharCards();
+        el('status').textContent = `${RESULT.length} gráfico(s) na tela.`;
+        if (el('graficos').scrollIntoView) el('graficos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) { console.error(e); el('status').textContent = 'Erro: ' + msgErro(e); }
+      el('btnGerar').disabled = false; el('btnZip').disabled = !RESULT.length;
+    }
+
+    // ---------------- mapa e eventos ----------------
+    function iniciarMapa() {
+      if (!window.L) { el('mapa').innerHTML = '<div class="vazio">Mapa indisponível (o Gaio bloqueou o carregamento). Use a busca ou as coordenadas.</div>'; return; }
+      MAPA = L.map('mapa', { zoomControl: true }).setView([-14.5, -52], 4);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(MAPA);
+      MAPA.on('click', e => definirPonto(e.latlng.lat, e.latlng.lng, 'mapa'));
+      setTimeout(() => MAPA.invalidateSize(), 200);
+      window.addEventListener('resize', () => MAPA.invalidateSize());
+    }
+
+    function iniciar() {
+      el('logoTopo').src = LOGO;
+      iniciarMapa();
+      el('btnBuscar').addEventListener('click', buscarLocal);
+      el('fLocal').addEventListener('keydown', e => { if (e.key === 'Enter') buscarLocal(); });
+      el('btnGPS').addEventListener('click', usarGPS);
+      el('fAlt').addEventListener('input', () => desenharInfo(''));
+      el('btnGerar').addEventListener('click', gerar);
+      el('btnZip').addEventListener('click', baixarTodos);
+      el('btnLimpar').addEventListener('click', () => { RESULT = []; desenharCards(); el('btnZip').disabled = true; el('status').textContent = ''; });
+      el('graficos').addEventListener('click', e => {
+        const b = e.target.closest('[data-baixar]'); if (b) return baixarUm(+b.dataset.baixar);
+        const r = e.target.closest('[data-remover]'); if (r) { RESULT.splice(+r.dataset.remover, 1); desenharCards(); el('btnZip').disabled = !RESULT.length; }
+      });
+      if (typeof context === 'undefined' || !context.query) { el('dataBase').textContent = 'Gaio Data OS não detectado (abra dentro da Content task)'; return; }
+      carregarBase().catch(e => { console.error(e); el('dataBase').textContent = 'Erro ao consultar as tabelas: ' + msgErro(e); });
+    }
+    if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+  </script>
+</body>
+</html>

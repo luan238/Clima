@@ -27,8 +27,9 @@ jobs:
         run: |
           mkdir -p saida
           gh release download seas5 -p seas5_ultimo.parquet -p seas5_pedidos.json -D saida || true
+          gh release download seas5 -p seas5_grade.parquet -D saida || true
       - run: cd src && python seas5.py
       - name: Publica
         run: |
-          arqs=$(ls saida/seas5_ultimo.parquet saida/seas5_pedidos.json 2>/dev/null || true)
+          arqs=$(ls saida/seas5_ultimo.parquet saida/seas5_grade.parquet saida/seas5_pedidos.json 2>/dev/null || true)
           [ -n "$arqs" ] && bash scripts/publicar.sh seas5 "ECMWF SEAS5 (mensal)" $arqs || true

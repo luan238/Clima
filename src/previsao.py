@@ -13,12 +13,14 @@ Saida: saida/previsao_modelos.parquet  (cod_ibge, data, modelo, rodada, lead_dia
 """
 import os, sys, re, tempfile, datetime as dt
 import numpy as np, pandas as pd
-from comum import (municipios, baixar, paralelo, mensagens_grib, iter_grib, nos_pontos, diario,
+from comum import (municipios, grade, para_texto, baixar, paralelo, mensagens_grib, iter_grib, nos_pontos, diario,
                    finalizar, log, SAIDA)
 
 HORIZONTE = 90
 MUN = municipios()
 N = len(MUN)
+GRADE = grade()                 # pontos 0,25 grau do Brasil para a previsao por fazenda
+_GRADE_GFS = {}
 HOJE = (pd.Timestamp.now("UTC").tz_localize(None) + pd.Timedelta(hours=-3)).normalize()
 
 
@@ -93,10 +95,10 @@ def escolhe_gfs(desc):
     return (desc.startswith(("TMAX:2 m above ground", "TMIN:2 m above ground"))) or _acc6(desc)
 
 
-def noaa_registros(msgs):
+def noaa_registros(msgs, pts=None):
     regs = []
     for m in msgs:
-        v = nos_pontos(m, MUN)
+        v = nos_pontos(m, MUN if pts is None else pts)
         var = {"tmax": "tmax", "tmin": "tmin", "tp": "chuva", "mx2t6": "tmax", "mn2t6": "tmin"}.get(m["nome"])
         if var is None and m["nome"].lower().startswith("tmax"):
             var = "tmax"
@@ -115,6 +117,7 @@ def gfs():
             continue
         res = paralelo(lambda h: noaa_arquivo(f"{base}{h:03d}", escolhe_gfs), range(6, 385, 6))
         regs = [r for msgs in res if msgs for r in noaa_registros(msgs)]
+        _GRADE_GFS["regs"] = (pd.Timestamp(d), [r for msgs in res if msgs for r in noaa_registros(msgs, GRADE)])
         return pd.Timestamp(d), regs
     return None
 
@@ -212,6 +215,49 @@ def consenso(df):
     return r[["cod_ibge", "data", "modelo", "rodada", "lead_dias", "tmax", "tmin", "chuva"]]
 
 
+# ------------------------------------------------------------------ grade (previsao por fazenda)
+def salvar_grade():
+    """1 linha por celula de 0,25 grau, com as series diarias em texto (dia 0 = hoje):
+    GFS (0-15 dias) e SEAS5 controle/media (0-90 dias), como no painel por cidade."""
+    if "regs" not in _GRADE_GFS:
+        log("grade: sem GFS hoje; mantem a anterior"); return
+    rod, regs = _GRADE_GFS["regs"]
+    n, dias = len(GRADE), HORIZONTE + 1
+    cols = {}
+
+    def matriz(df, col):
+        m = np.full((n, dias), np.nan)
+        lead = (pd.to_datetime(df["data"]) - HOJE).dt.days.values
+        ok = (lead >= 0) & (lead < dias)
+        m[df["ponto"].values[ok], lead[ok]] = df[col].values[ok]
+        return m
+
+    g = diario(regs, rod, n)
+    for c in ("tmax", "tmin", "chuva"):
+        cols[f"gfs_{c}"] = para_texto(matriz(g, c)[:, :16])
+    rod_s5 = ""
+    p = os.path.join(SAIDA, "seas5_grade.parquet")
+    if os.path.exists(p):
+        s5 = pd.read_parquet(p)
+        rod_s5 = str(s5["rodada"].iloc[0])
+        pos = pd.Series(np.arange(n), index=GRADE.celula.values)
+        s5["ponto"] = pos.reindex(s5["celula"]).values
+        s5 = s5[s5["ponto"].notna()].assign(ponto=lambda x: x["ponto"].astype(int))
+        ctrl, media = s5[s5.modelo == "SEAS5_CTRL"], s5[s5.modelo == "SEAS5"]
+        for c in ("tmax", "tmin", "chuva"):
+            cols[f"ctrl_{c}"] = para_texto(matriz(ctrl, c))
+        cols["s5_chuva"] = para_texto(matriz(media, "chuva"))
+    else:
+        log("grade: sem SEAS5 na grade (rode o workflow SEAS5); vai so ate 15 dias")
+        for c in ("ctrl_tmax", "ctrl_tmin", "ctrl_chuva", "s5_chuva"):
+            cols[c] = [""] * n
+    out = pd.DataFrame({"celula": GRADE.celula.values, "lat": GRADE.latitude.values, "lon": GRADE.longitude.values,
+                        "alt_modelo": GRADE.alt_modelo.values, "data_ini": str(HOJE.date()),
+                        "rodada_gfs": str(rod.date()), "rodada_seas5": rod_s5, **cols})
+    out.to_parquet(os.path.join(SAIDA, "previsao_grade.parquet"), index=False, compression="zstd")
+    log("grade salva:", len(out), "celulas")
+
+
 # ------------------------------------------------------------------ principal
 def main(modelos):
     partes = []
@@ -251,6 +297,10 @@ def main(modelos):
     df.to_parquet(os.path.join(SAIDA, "previsao_modelos.parquet"), index=False, compression="zstd")
     df.to_parquet(os.path.join(SAIDA, f"previsao_{HOJE:%Y%m%d}.parquet"), index=False, compression="zstd")
     log("salvo", len(df), "linhas;", df.groupby("modelo").size().to_dict())
+    try:
+        salvar_grade()
+    except Exception as e:
+        log("grade FALHOU:", repr(e)[:300])
 
 
 if __name__ == "__main__":

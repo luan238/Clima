@@ -25,6 +25,7 @@ jobs:
         run: |
           mkdir -p saida
           gh release download seas5 -p seas5_ultimo.parquet -D saida || echo "SEAS5 ainda nao gerado"
+          gh release download seas5 -p seas5_grade.parquet -D saida || echo "SEAS5 da grade ainda nao gerado"
           for a in $(date -u -d '20 days ago' +%Y) $(date -u -d yesterday +%Y); do
             gh release download historico -p "historico_$a.parquet" -D saida --clobber || true
           done
@@ -36,6 +37,9 @@ jobs:
       - name: Publica nos Releases
         run: |
           bash scripts/publicar.sh previsao "Previsao diaria (todos os modelos)" saida/previsao_modelos.parquet
+          if [ -f saida/previsao_grade.parquet ]; then
+            bash scripts/publicar.sh previsao "Previsao diaria (todos os modelos)" saida/previsao_grade.parquet
+          fi
           mes=$(date -u +%Y-%m)
           bash scripts/publicar.sh "arquivo-$mes" "Arquivo de previsoes $mes" saida/previsao_2*.parquet
           if ls saida/historico_*.parquet >/dev/null 2>&1; then
