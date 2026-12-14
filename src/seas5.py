@@ -125,10 +125,17 @@ def main():
         log("aguardando a fila da CDS; confiro de novo na proxima execucao"); return
     with tempfile.TemporaryDirectory() as tmp:
         arquivos = []
-        for i, var in enumerate(VARS):
-            alvo = os.path.join(tmp, f"seas5_{i}.grib")
-            c.get_remote(prontos[var]).download(alvo)
-            arquivos.append(alvo)
+        try:
+            for i, var in enumerate(VARS):
+                alvo = os.path.join(tmp, f"seas5_{i}.grib")
+                c.get_remote(prontos[var]).download(alvo)
+                arquivos.append(alvo)
+        except Exception as e:        # resultado antigo que a CDS ja apagou: pede tudo de novo
+            log("resultado indisponivel na CDS (", repr(e)[:150], "); enviando os pedidos de novo")
+            for var in VARS:
+                est["ids"][var] = c.submit("seasonal-original-single-levels", pedido(rodada, var)).request_id
+            json.dump(est, open(PEDIDOS, "w"))
+            return
         processar(arquivos, rodada)
 
 
