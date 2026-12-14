@@ -9,6 +9,8 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
     :root {
@@ -171,6 +173,30 @@
     @media (max-width: 640px) {
       .kpis { grid-template-columns: repeat(2, 1fr); }
     }
+
+    /* ===== Modo previsão no ponto ===== */
+    .modo-nav { display: inline-flex; gap: 4px; background: #fff; border: 1px solid var(--borda); border-radius: 11px; padding: 4px; margin: 0 3px 14px; box-shadow: var(--sombra); flex-wrap: wrap; }
+    .modo-btn { border: 0; background: transparent; color: var(--azul); border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; gap: 7px; align-items: center; }
+    .modo-btn i { color: var(--laranja); }
+    .modo-btn.ativo { background: var(--laranja); color: #fff; }
+    .modo-btn.ativo i { color: #fff; }
+    .ponto-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
+    .ponto-col { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+    .ponto-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .ponto-linha input { flex: 1 1 200px; }
+    .ponto-linha .btn-previsao { height: 38px; white-space: nowrap; }
+    .ponto-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ponto-dica { font-size: 11.5px; color: var(--texto-2); margin: 6px 2px 0; }
+    .ponto-res { margin-top: 6px; border: 1px solid var(--borda); border-radius: 8px; max-height: 150px; overflow: auto; display: none; }
+    .ponto-res button { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 7px 10px; font-size: 12.5px; cursor: pointer; border-bottom: 1px solid #f0f2f5; color: var(--azul); }
+    .ponto-res button:hover { background: var(--laranja-claro); }
+    .ponto-info { background: var(--laranja-claro); border: 1px solid #f9c79b; border-radius: 9px; padding: 9px 11px; font-size: 12.5px; line-height: 1.45; }
+    .ponto-status { font-size: 12.5px; color: var(--texto-2); font-weight: 600; min-height: 16px; }
+    .ponto-subtitulo { font-size: 12px; color: var(--texto-2); }
+    #pMapa { height: 360px; width: 100%; border-radius: 10px; border: 1px solid var(--borda); background: #e9eef2; z-index: 1; }
+    .stat-sub { font-size: 11px; color: var(--texto-2); margin-top: 4px; min-height: 14px; }
+    @media (max-width: 900px) { .ponto-grid { grid-template-columns: 1fr; } #pMapa { height: 280px; } }
+    @media (max-width: 600px) { .ponto-dupla { grid-template-columns: 1fr; } .modo-btn { padding: 8px 10px; font-size: 12px; } }
   </style>
 </head>
 <body>
@@ -190,6 +216,84 @@
         <span id="dataBase" style="font-weight: 600;">Conectando...</span>
       </div>
     </header>
+
+    <nav class="modo-nav" role="tablist">
+      <button type="button" class="modo-btn ativo" data-modo="historico"><i class="fa-solid fa-chart-line"></i> Histórico</button>
+      <button type="button" class="modo-btn" data-modo="ponto"><i class="fa-solid fa-location-dot"></i> Previsão no ponto (7 a 14 dias)</button>
+    </nav>
+
+    <!-- ===================== MODO PREVISÃO NO PONTO ===================== -->
+    <div id="modoPonto" hidden>
+      <section class="card filtros">
+        <div class="ponto-grid">
+          <div class="ponto-col">
+            <div class="campo"><label>Local (endereço, cidade, CEP ou coordenadas)</label>
+              <div class="ponto-linha">
+                <input id="pLocal" type="search" placeholder="Ex.: Sorriso - MT · 78890-000 · -12.5512, -55.7123" autocomplete="off" />
+                <button type="button" class="btn-previsao ativo" id="pBuscar"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
+              </div>
+              <div class="ponto-linha" style="margin-top:8px">
+                <button type="button" class="btn-previsao" id="pGPS"><i class="fa-solid fa-location-crosshairs"></i> Usar minha localização</button>
+              </div>
+              <div class="ponto-dica">Ou clique no mapa (o marcador pode ser arrastado). No Google Maps, clique com o botão direito no local e copie os números.</div>
+              <div class="ponto-res" id="pResultados"></div>
+            </div>
+            <div class="ponto-dupla">
+              <div class="campo"><label>Nome do local (opcional)</label><input id="pNome" type="text" placeholder="Ex.: Fazenda Santa Rita" /></div>
+              <div class="campo"><label>Altitude (m)</label><input id="pAlt" type="number" step="1" placeholder="automática" /></div>
+            </div>
+            <div class="campo"><label>Previsão</label>
+              <div class="filtro-previsao-dias" id="pDias">
+                <button type="button" class="btn-previsao ativo" data-dias="7">7 dias</button>
+                <button type="button" class="btn-previsao" data-dias="10">10 dias</button>
+                <button type="button" class="btn-previsao" data-dias="14">14 dias</button>
+              </div>
+            </div>
+            <div class="ponto-info" id="pInfo">Nenhum local escolhido.</div>
+            <div class="ponto-status" id="pStatus"></div>
+          </div>
+          <div class="ponto-col"><div id="pMapa"></div></div>
+        </div>
+      </section>
+
+      <section class="kpis">
+        <article class="card stat-card">
+          <div class="stat-valor" id="pKpiChuva">–<span>mm</span></div>
+          <div class="stat-icone"><i class="fa-solid fa-droplet"></i></div>
+          <div class="stat-sub" id="pKpiNormal"></div>
+          <div class="stat-label">Chuva Prevista<br>no Período (mm)</div>
+        </article>
+        <article class="card stat-card vermelho">
+          <div class="stat-valor" id="pKpiTmax">–<span>°C</span></div>
+          <div class="stat-icone"><i class="fa-solid fa-temperature-arrow-up"></i></div>
+          <div class="stat-sub" id="pKpiTmaxPico"></div>
+          <div class="stat-label">Temperatura<br>Máxima Média (°C)</div>
+        </article>
+        <article class="card stat-card">
+          <div class="stat-valor" id="pKpiTmin">–<span>°C</span></div>
+          <div class="stat-icone"><i class="fa-solid fa-temperature-arrow-down"></i></div>
+          <div class="stat-sub" id="pKpiTminPico"></div>
+          <div class="stat-label">Temperatura<br>Mínima Média (°C)</div>
+        </article>
+        <article class="card stat-card laranja">
+          <div class="stat-valor" id="pKpiDias">–</div>
+          <div class="stat-icone"><i class="fa-solid fa-calendar-days"></i></div>
+          <div class="stat-sub">dias com 1 mm ou mais</div>
+          <div class="stat-label">Dias de Chuva<br>Previstos</div>
+        </article>
+      </section>
+
+      <section class="card grafico-card" style="margin-bottom: 14px;">
+        <div class="card-cabecalho" style="flex-direction: column; align-items: flex-start; gap: 3px;">
+          <h2 class="card-titulo" id="pTitulo">Previsão Diária no Ponto</h2>
+          <div class="ponto-subtitulo" id="pSubtitulo">Escolha um local acima.</div>
+        </div>
+        <div class="chart-full-container"><canvas id="pGrafico"></canvas></div>
+        <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);" id="pFonte">Fonte: NOAA GFS (0,25°) interpolado no ponto; temperatura corrigida pela altitude (Copernicus DEM); normal de chuva CPTEC/INPE (MERGE)</p>
+      </section>
+    </div>
+
+    <div id="modoHistorico">
 
     <!-- Filtros Inteligentes -->
     <section class="card filtros">
@@ -361,6 +465,7 @@
       <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
+    </div><!-- /modoHistorico -->
   </main>
 
   <script>
@@ -1504,6 +1609,278 @@
         document.getElementById('dataBase').innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--vermelho);"></i> ${e && e.message || e}`;
       }
     }
+
+
+    // =====================================================================================
+    // MODO "PREVISÃO NO PONTO" (7 a 14 dias) — não mexe em nada do modo Histórico
+    // Tabelas (marque no Context): T1_NOAA_ECMWF_previsao_grade (grade 0,25° do GFS),
+    // T2_COPERNICUS_altitude_grade (relevo), ibge_municipios e clima_c4_hist_anual (normal de chuva).
+    // A localização do navegador é pega na página HTTPS luan238.github.io/localizacao (o Gaio é http).
+    // =====================================================================================
+    const P = {
+      T_GRADE: 'T1_NOAA_ECMWF_previsao_grade', T_ALT: 'T2_COPERNICUS_altitude_grade',
+      PAG_GPS: 'https://luan238.github.io/localizacao/', GRAD: -0.0065, ALT_N: 6, ALT_O: -75, ALT_PX: 60,
+      mun: null, ponto: null, mapa: null, marcador: null, chart: null, dias: 7, seq: 0, janela: null, normais: {}
+    };
+    const pEl = id => document.getElementById(id);
+    const pNum = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
+    const pFmt = (v, d) => v == null ? '–' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d == null ? 1 : d, maximumFractionDigits: d == null ? 1 : d });
+    const pIso = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const pSemAcento = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const pCoord = (a, o) => `${a.toFixed(4).replace('.', ',')}, ${o.toFixed(4).replace('.', ',')}`;
+    const pStatus = t => { pEl('pStatus').textContent = t || ''; };
+    async function pConsultar(tab, campos, filtro, lim) {
+      let q = context.query.select(campos).from(tab);
+      if (filtro) q = q.filter(filtro[0], 'eq', filtro[1]);
+      return comoLista(await q.limit(Math.min(lim || LIMITE, LIMITE)).run());
+    }
+    function pDist(a1, o1, a2, o2) {
+      const r = Math.PI / 180, h = Math.sin((a2 - a1) * r / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin((o2 - o1) * r / 2) ** 2;
+      return 12742 * Math.asin(Math.sqrt(h));
+    }
+    const pProximos = (a, o, n) => P.mun.map(m => ({ m, d: pDist(a, o, m.lat, m.lon) })).sort((x, y) => x.d - y.d).slice(0, n);
+
+    async function pIniciar() {
+      if (P.mun) { if (P.mapa) setTimeout(() => P.mapa.invalidateSize(), 100); return; }
+      P.mun = [];
+      pStatus('Carregando municípios...');
+      try {
+        const r = await pConsultar(T_MUN, ['codigo_ibge', 'nome', 'uf', 'latitude', 'longitude']);
+        P.mun = r.map(x => ({ cod: String(x.codigo_ibge), nome: String(x.nome || ''), uf: String(x.uf || ''), lat: pNum(x.latitude), lon: pNum(x.longitude) })).filter(m => m.lat != null && m.lon != null);
+        const i = (await pConsultar(P.T_GRADE, ['data_ini', 'rodada_gfs'], null, 1))[0];
+        pStatus(i ? `Previsão de ${String(i.data_ini).slice(0, 10).split('-').reverse().join('/')} (NOAA GFS)` : 'Tabela ' + P.T_GRADE + ' vazia: rode o Python previsao_fazenda no Gaio.');
+      } catch (e) { pStatus('Erro ao consultar as tabelas (marque ' + P.T_GRADE + ' e ' + P.T_ALT + ' no Context): ' + ((e && e.message) || e)); }
+      if (window.L) {
+        P.mapa = L.map('pMapa').setView([-14.5, -52], 4);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(P.mapa);
+        P.mapa.on('click', e => pDefinir(e.latlng.lat, e.latlng.lng, 'mapa'));
+        setTimeout(() => P.mapa.invalidateSize(), 150);
+        window.addEventListener('resize', () => P.mapa && P.mapa.invalidateSize());
+      } else pEl('pMapa').innerHTML = '<div class="mapa-loading erro" style="position:static">Mapa indisponível. Use a busca ou as coordenadas.</div>';
+    }
+
+    function pLerCoord(t) {
+      t = String(t).trim();
+      const g = t.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+      let a, b;
+      if (g) { a = +g[1]; b = +g[2]; }
+      else {
+        const dms = t.match(/(\d{1,2})[°º]\s*(\d{1,2})?['’′]?\s*(\d{1,2}(?:[.,]\d+)?)?["”″]?\s*([NSns])[\s,;]+(\d{1,3})[°º]\s*(\d{1,2})?['’′]?\s*(\d{1,2}(?:[.,]\d+)?)?["”″]?\s*([EWOLewol])/);
+        if (dms) {
+          const g2 = (d, m, s) => +d + (+(m || 0)) / 60 + (+(String(s || 0).replace(',', '.'))) / 3600;
+          a = g2(dms[1], dms[2], dms[3]) * (/[Ss]/.test(dms[4]) ? -1 : 1); b = g2(dms[5], dms[6], dms[7]) * (/[WwOo]/.test(dms[8]) ? -1 : 1);
+        } else {
+          const p = t.includes(';') ? t.split(';') : t.split(/\s+/);
+          if (p.length !== 2) return null;
+          a = Number(p[0].trim().replace(',', '.')); b = Number(p[1].trim().replace(',', '.'));
+        }
+      }
+      if (!isFinite(a) || !isFinite(b)) return null;
+      if (a < -75 && b > -40 && b < 10) [a, b] = [b, a];
+      return [a, b];
+    }
+    async function pNominatim(q) {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=br&limit=6&accept-language=pt-BR&q=' + encodeURIComponent(q));
+      if (!r.ok) throw new Error('busca de endereço indisponível');
+      return (await r.json()).map(x => ({ lat: +x.lat, lon: +x.lon, nome: x.display_name, curto: String(x.name || x.display_name.split(',')[0]) }));
+    }
+    function pCidade(q) {
+      const m = String(q).match(/^(.+?)\s*[-\/,]\s*([A-Za-z]{2})$/);
+      const nome = pSemAcento(m ? m[1] : q).trim(), uf = m ? m[2].toUpperCase() : null;
+      return P.mun.filter(x => pSemAcento(x.nome) === nome && (!uf || x.uf === uf)).map(x => ({ lat: x.lat, lon: x.lon, nome: `${x.nome}/${x.uf} (sede do município)`, curto: `${x.nome}/${x.uf}` }));
+    }
+    function pMostrarLista(lista) {
+      const box = pEl('pResultados');
+      if (!lista || lista.length < 2) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.innerHTML = lista.map((r, i) => `<button type="button" data-i="${i}">${r.nome}</button>`).join('');
+      box.style.display = 'block';
+      box.onclick = e => { const b = e.target.closest('button'); if (b) { const r = lista[+b.dataset.i]; pDefinir(r.lat, r.lon, 'busca', r.curto); } };
+    }
+    async function pBuscar() {
+      const q = pEl('pLocal').value.trim(); if (!q) return;
+      pMostrarLista(null);
+      const c = pLerCoord(q); if (c) return pDefinir(c[0], c[1], 'coord');
+      if (/goo\.gl\/|maps\.app\./i.test(q)) return pStatus('Link curto do Google Maps não traz a coordenada: clique com o botão direito no local e copie os números.');
+      pStatus('Buscando...');
+      try {
+        if (/^\d{5}-?\d{3}$/.test(q)) {
+          const r = await (await fetch(`https://viacep.com.br/ws/${q.replace('-', '')}/json/`)).json();
+          if (r.erro) throw new Error('CEP não encontrado');
+          let l = [];
+          try { l = await pNominatim([r.logradouro, r.bairro, r.localidade, r.uf].filter(Boolean).join(', ')); } catch (e) {}
+          if (!l.length) { try { l = await pNominatim(`${r.localidade}, ${r.uf}`); } catch (e) {} }
+          if (!l.length) { const m = P.mun.find(x => x.cod === String(r.ibge)); if (m) l = [{ lat: m.lat, lon: m.lon, curto: `${m.nome}/${m.uf}` }]; }
+          if (!l.length) throw new Error('não achei a localização do CEP');
+          pStatus(''); return pDefinir(l[0].lat, l[0].lon, 'busca', r.localidade + '/' + r.uf);
+        }
+        let l = pCidade(q);
+        if (!l.length) l = await pNominatim(q);
+        if (!l.length) throw new Error('nada encontrado para "' + q + '"');
+        pStatus(l.length > 1 ? 'Confira abaixo se é o local certo (há outros resultados).' : '');
+        pMostrarLista(l); pDefinir(l[0].lat, l[0].lon, 'busca', l[0].curto);
+      } catch (e) { pStatus('Busca: ' + ((e && e.message) || e)); }
+    }
+    function pGPS() {
+      // o Gaio abre em http (sem cadeado): a localização é pedida na página HTTPS, numa janela separada
+      P.janela = window.open(P.PAG_GPS, 'gpsPainelClima', 'width=420,height=320');
+      pStatus(P.janela ? 'Confirme a localização na janela que abriu...' : 'O navegador bloqueou a janela: libere pop-ups para o Gaio ou use o mapa.');
+    }
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.tipo !== 'gps-fazenda' || e.origin !== new URL(P.PAG_GPS).origin) return;
+      if (d.erro) return pStatus('Localização: ' + d.erro + '. Use o mapa ou digite as coordenadas.');
+      pStatus(''); pDefinir(d.lat, d.lon, 'gps', 'Minha localização');
+    });
+
+    async function pAltitude(a, o) {
+      const lin = Math.floor((P.ALT_N - a) * P.ALT_PX), col = Math.floor((o - P.ALT_O) * P.ALT_PX);
+      if (lin < 0 || lin >= 2400 || col < 0) return null;
+      const r = await pConsultar(P.T_ALT, ['valores'], ['linha', String(lin)], 1);
+      return r.length ? pNum(String(r[0].valores).split(',')[col]) : null;
+    }
+    function pInfo(extra) {
+      if (!P.ponto) return;
+      const alt = pNum(pEl('pAlt').value);
+      pEl('pInfo').innerHTML = `<b>Ponto:</b> ${pCoord(P.ponto.lat, P.ponto.lon)}` + (alt != null ? ` · <b>${Math.round(alt)} m</b>` : '') +
+        (P.ponto.perto ? `<br>A ${pFmt(P.ponto.dist, 0)} km da sede de ${P.ponto.perto}` : '') + (extra ? `<br><i>${extra}</i>` : '');
+    }
+    async function pDefinir(a, o, origem, sugestao) {
+      a = Number(a); o = Number(o);
+      if (!(a >= -34.5 && a <= 5.8 && o >= -74.5 && o <= -28)) return pStatus('Esse ponto está fora do Brasil.');
+      const id = ++P.seq;
+      const v = pProximos(a, o, 1)[0];
+      P.ponto = { lat: a, lon: o, sugestao: sugestao || '', perto: v ? `${v.m.nome}/${v.m.uf}` : '', dist: v ? v.d : null };
+      if (P.mapa) {
+        if (!P.marcador) { P.marcador = L.marker([a, o], { draggable: true }).addTo(P.mapa); P.marcador.on('dragend', () => { const p = P.marcador.getLatLng(); pDefinir(p.lat, p.lng, 'mapa'); }); }
+        else P.marcador.setLatLng([a, o]);
+        if (origem !== 'mapa') P.mapa.setView([a, o], Math.max(P.mapa.getZoom(), 11));
+      }
+      pInfo('buscando a altitude...');
+      let alt = null; try { alt = await pAltitude(a, o); } catch (e) { console.error(e); }
+      if (id !== P.seq) return;
+      pEl('pAlt').value = alt != null ? Math.round(alt) : '';
+      pInfo(alt != null ? '' : 'altitude não encontrada: informe se souber');
+      pGerar();
+    }
+
+    async function pNormal(cod) {
+      if (P.normais[cod]) return P.normais[cod];
+      const r = await pConsultar(T_PACK, ['ano', 'chuva'], ['chave', String(cod)], 60);
+      const s = new Array(368).fill(0), n = new Array(368).fill(0), m = [], o = [];
+      r.forEach(x => String(x.chuva || '').split(',').forEach((v, i) => { const z = pNum(v); if (z != null && i < 366) { s[i + 1] += z; n[i + 1]++; } }));
+      for (let d = 1; d <= 366; d++) m[d] = n[d] ? s[d] / n[d] : null;
+      for (let d = 1; d <= 366; d++) { let t = 0, c = 0; for (let k = -7; k <= 7; k++) { const e = ((d - 1 + k) % 366 + 366) % 366 + 1; if (m[e] != null) { t += m[e]; c++; } } o[d] = c >= 5 ? t / c : null; }
+      return P.normais[cod] = o;
+    }
+    async function pNormalPonto(a, o) {
+      const viz = pProximos(a, o, 3), ns = await Promise.all(viz.map(v => pNormal(v.m.cod).catch(() => null))), out = [];
+      for (let d = 1; d <= 366; d++) { let t = 0, w = 0; viz.forEach((v, i) => { const x = ns[i] && ns[i][d]; if (x != null) { const p = 1 / Math.max(v.d, 1) ** 2; t += x * p; w += p; } }); out[d] = w ? t / w : null; }
+      return out.some(v => v != null) ? out : null;
+    }
+    const pDoy = s => { const y = +s.slice(0, 4); return Math.round((Date.UTC(y, +s.slice(5, 7) - 1, +s.slice(8, 10)) - Date.UTC(y, 0, 1)) / 864e5) + 1; };
+
+    async function pGerar() {
+      if (!P.ponto) return;
+      const p = P.ponto, id = P.seq;
+      pStatus('Calculando a previsão no ponto...');
+      try {
+        // 4 pontos da grade 0,25° em volta do local + pesos da interpolação bilinear
+        const a0 = Math.floor(p.lat * 4), o0 = Math.floor(p.lon * 4), wy = p.lat * 4 - a0, wx = p.lon * 4 - o0;
+        const cel = [[a0, o0, (1 - wy) * (1 - wx)], [a0, o0 + 1, (1 - wy) * wx], [a0 + 1, o0, wy * (1 - wx)], [a0 + 1, o0 + 1, wy * wx]];
+        const campos = ['gfs_tmax', 'gfs_tmin', 'gfs_chuva'];
+        const [linhas, normal] = await Promise.all([
+          Promise.all(cel.map(c => pConsultar(P.T_GRADE, ['alt_modelo', 'data_ini', 'rodada_gfs', ...campos], ['celula', `${c[0]}_${c[1]}`], 1).then(r => r[0] || null).catch(() => null))),
+          pNormalPonto(p.lat, p.lon).catch(() => null)]);
+        if (id !== P.seq) return;
+        const ok = [];
+        cel.forEach((c, i) => { const r = linhas[i]; if (r) { const s = {}; campos.forEach(k => { s[k] = String(r[k] || '').split(',').map(pNum); }); ok.push({ w: c[2] + 1e-6, r, s }); } });
+        if (!ok.length) throw new Error('sem previsão para esse ponto (a grade cobre só o Brasil; rode o Python previsao_fazenda)');
+        const val = (k, i) => { let t = 0, w = 0; ok.forEach(x => { const v = x.s[k][i]; if (v != null) { t += v * x.w; w += x.w; } }); return w ? t / w : null; };
+        let am = 0, aw = 0; ok.forEach(x => { const v = pNum(x.r.alt_modelo); if (v != null) { am += v * x.w; aw += x.w; } });
+        const altMod = aw ? am / aw : null, alt = pNum(pEl('pAlt').value);
+        const dT = (alt != null && altMod != null) ? P.GRAD * (alt - altMod) : 0;
+        const ini = new Date(String(ok[0].r.data_ini).slice(0, 10) + 'T12:00:00'), hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+        const L0 = [];
+        for (let i = 0; i <= 15; i++) {
+          const d = new Date(ini); d.setDate(d.getDate() + i);
+          const k = Math.round((d - hoje) / 864e5), tx = val('gfs_tmax', i), tn = val('gfs_tmin', i), ch = val('gfs_chuva', i);
+          if (k < 0 || k >= P.dias || (tx == null && tn == null && ch == null)) continue;
+          const iso = pIso(d);
+          L0.push({ d: iso, tmax: tx == null ? null : tx + dT, tmin: tn == null ? null : tn + dT, p: ch == null ? null : Math.max(0, ch), n: normal ? normal[pDoy(iso)] : null });
+        }
+        if (!L0.length) throw new Error('sem previsão a partir de hoje (atualize o Python previsao_fazenda no Gaio)');
+        pDesenhar(L0, { alt, altMod, dT, rod: String(ok[0].r.rodada_gfs).slice(0, 10) });
+        pStatus(L0.length < P.dias ? `A previsão disponível vai até ${L0[L0.length - 1].d.split('-').reverse().join('/')}.` : '');
+      } catch (e) { console.error(e); pStatus('Erro: ' + ((e && e.message) || e)); }
+    }
+
+    function pDesenhar(L0, info) {
+      const soma = a => a.reduce((x, y) => x + y, 0), med = a => a.length ? soma(a) / a.length : null;
+      const ps = L0.map(l => l.p).filter(v => v != null), ns = L0.map(l => l.n).filter(v => v != null);
+      const tx = L0.map(l => l.tmax).filter(v => v != null), tn = L0.map(l => l.tmin).filter(v => v != null);
+      const tot = soma(ps), nor = ns.length === L0.length ? soma(ns) : null;
+      pEl('pKpiChuva').innerHTML = pFmt(tot) + '<span>mm</span>';
+      pEl('pKpiNormal').textContent = nor ? `normal ${pFmt(nor, 0)} mm (${tot >= nor ? '+' : ''}${pFmt((tot / nor - 1) * 100, 0)}%)` : '';
+      pEl('pKpiTmax').innerHTML = pFmt(med(tx)) + '<span>°C</span>';
+      pEl('pKpiTmaxPico').textContent = tx.length ? 'pico de ' + pFmt(Math.max(...tx)) + ' °C' : '';
+      pEl('pKpiTmin').innerHTML = pFmt(med(tn)) + '<span>°C</span>';
+      pEl('pKpiTminPico').textContent = tn.length ? 'menor de ' + pFmt(Math.min(...tn)) + ' °C' : '';
+      pEl('pKpiDias').textContent = ps.filter(v => v >= 1).length;
+      const nome = pEl('pNome').value.trim() || P.ponto.sugestao || 'Ponto ' + pCoord(P.ponto.lat, P.ponto.lon);
+      const br = s => s.split('-').reverse().join('/');
+      pEl('pTitulo').textContent = `Previsão Diária — ${nome} — Próximos ${L0.length} dias`;
+      pEl('pSubtitulo').textContent = [pCoord(P.ponto.lat, P.ponto.lon), info.alt != null ? Math.round(info.alt) + ' m' : null,
+        P.ponto.perto ? `a ${pFmt(P.ponto.dist, 0)} km de ${P.ponto.perto}` : null, `${br(L0[0].d)} a ${br(L0[L0.length - 1].d)}`, `rodada GFS ${br(info.rod)}`].filter(Boolean).join(' · ');
+      pEl('pFonte').textContent = 'Fonte: NOAA GFS (0,25°) interpolado no ponto' + (info.alt != null && info.altMod != null
+        ? `; temperatura corrigida pela altitude (local ${Math.round(info.alt)} m, modelo ${Math.round(info.altMod)} m: ${Math.abs(info.dT) < 0.05 ? '0,0' : (info.dT > 0 ? '+' : '') + pFmt(info.dT)} °C, Copernicus DEM)` : '') +
+        '; normal de chuva CPTEC/INPE (MERGE) dos municípios mais próximos';
+      const nomesMeses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      const sem = ['dom','seg','ter','qua','qui','sex','sáb'];
+      const rot = s => { const d = new Date(s + 'T12:00:00'); return [sem[d.getDay()], s.slice(8) + '/' + nomesMeses[+s.slice(5, 7) - 1]]; };
+      if (P.chart) P.chart.destroy();
+      P.chart = new Chart(pEl('pGrafico').getContext('2d'), {
+        data: { labels: L0.map(l => rot(l.d)), datasets: [
+          { type: 'bar', label: 'Chuva prevista (mm)', data: L0.map(l => l.p), backgroundColor: '#f58220', borderRadius: 4, yAxisID: 'y', order: 3,
+            datalabels: { display: c => (c.dataset.data[c.dataIndex] || 0) >= 1, color: '#3a4256', anchor: 'end', align: 'top', font: { weight: 'bold', size: 10.5 }, formatter: v => pFmt(v) } },
+          { type: 'line', label: 'Normal diária CPTEC (mm)', data: L0.map(l => l.n), borderColor: '#94a3b8', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, yAxisID: 'y', order: 2, tension: 0.3 },
+          { type: 'line', label: 'Temperatura máxima (°C)', data: L0.map(l => l.tmax), borderColor: '#d64545', backgroundColor: '#d64545', borderWidth: 2.5, pointRadius: 3, pointBackgroundColor: '#fff', yAxisID: 'y1', order: 0, tension: 0.25 },
+          { type: 'line', label: 'Temperatura mínima (°C)', data: L0.map(l => l.tmin), borderColor: '#14213d', backgroundColor: '#14213d', borderWidth: 2.5, pointRadius: 3, pointBackgroundColor: '#fff', yAxisID: 'y1', order: 1, tension: 0.25 }
+        ] },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+            tooltip: { callbacks: { title: it => { const l = L0[it[0].dataIndex]; return br(l.d) + ' (' + sem[new Date(l.d + 'T12:00:00').getDay()] + ')'; },
+              label: c => c.dataset.label + ': ' + pFmt(c.parsed.y) } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { position: 'left', beginAtZero: true, suggestedMax: Math.max(10, ...ps) * 1.25, grid: { color: '#e2e8f0' }, title: { display: true, text: 'Chuva (mm)', font: { size: 11, weight: 'bold' } } },
+            y1: { position: 'right', grid: { drawOnChartArea: false }, suggestedMin: Math.floor((Math.min(...tn, 15) - 3) / 5) * 5, suggestedMax: Math.ceil((Math.max(...tx, 30) + 2) / 5) * 5,
+              title: { display: true, text: 'Temperatura (°C)', font: { size: 11, weight: 'bold' } }, ticks: { callback: v => v + ' °C' } }
+          }
+        }
+      });
+    }
+
+    function pConfigurar() {
+      document.querySelectorAll('.modo-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.modo-btn').forEach(x => x.classList.toggle('ativo', x === b));
+        const ponto = b.dataset.modo === 'ponto';
+        pEl('modoPonto').hidden = !ponto; pEl('modoHistorico').hidden = ponto;
+        if (ponto) { if (typeof context !== 'undefined' && context.query) pIniciar(); else pStatus('Gaio Data OS não detectado.'); }
+      }));
+      pEl('pBuscar').addEventListener('click', pBuscar);
+      pEl('pLocal').addEventListener('keydown', e => { if (e.key === 'Enter') pBuscar(); });
+      pEl('pGPS').addEventListener('click', pGPS);
+      pEl('pAlt').addEventListener('change', () => { pInfo(''); pGerar(); });
+      pEl('pNome').addEventListener('change', pGerar);
+      pEl('pDias').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        pEl('pDias').querySelectorAll('button').forEach(x => x.classList.toggle('ativo', x === b));
+        P.dias = +b.dataset.dias; pGerar();
+      }));
+    }
+    window.addEventListener('DOMContentLoaded', pConfigurar);
 
     window.addEventListener('DOMContentLoaded', iniciarPainel);
   </script>
