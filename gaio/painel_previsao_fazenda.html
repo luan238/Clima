@@ -237,6 +237,7 @@
       mostrarResultados(null);
       const c = lerCoord(q);
       if (c) return definirPonto(c[0], c[1], 'coord');
+      if (/goo\.gl\/|maps\.app\./i.test(q)) { el('status').textContent = 'Esse link curto do Google Maps não traz a coordenada. No Maps, toque e segure (ou clique com o botão direito) no local e copie os números, ex.: -12.5512, -55.7123.'; return; }
       el('status').textContent = 'Buscando...';
       try {
         if (/^\d{5}-?\d{3}$/.test(q)) {                         // CEP
@@ -265,31 +266,21 @@
     const gpsBloqueadoNoIframe = () => {
       try { const p = document.permissionsPolicy || document.featurePolicy; return p && p.allowsFeature ? !p.allowsFeature('geolocation') : false; } catch (e) { return false; }
     };
+    const PAG_GPS = 'https://luan238.github.io/localizacao/';   // página HTTPS (repositório luan238/localizacao)
     function gpsJanela() {
-      const pag = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Localização</title></head>
-        <body style="font-family:system-ui,sans-serif;padding:22px;color:#1d1d1f"><b style="color:#EA6200">Germinare</b><p id="m">Permita o acesso à localização no aviso do navegador...</p>
-        <script>
-          const m = document.getElementById('m'), env = d => { try { opener && opener.postMessage(Object.assign({ tipo: 'gps-fazenda' }, d), '*'); } catch (e) {} };
-          navigator.geolocation.getCurrentPosition(
-            p => { env({ lat: p.coords.latitude, lon: p.coords.longitude }); m.textContent = 'Pronto! Localização enviada ao painel.'; setTimeout(() => close(), 900); },
-            e => { env({ erro: e.message || 'permissão negada' }); m.textContent = 'Não foi possível pegar a localização: ' + (e.message || 'permissão negada'); },
-            { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
-        <\/script></body></html>`;
-      const url = URL.createObjectURL(new Blob([pag], { type: 'text/html' }));
-      JANELA_GPS = window.open(url, 'gpsFazenda', 'width=420,height=320');
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      el('status').textContent = JANELA_GPS ? 'Confirme a localização na janela que abriu...' : 'O navegador bloqueou a janela. Libere pop-ups para o Gaio, ou use o mapa / cole o link do Google Maps.';
+      JANELA_GPS = window.open(PAG_GPS, 'gpsFazenda', 'width=420,height=320');
+      el('status').textContent = JANELA_GPS ? 'Confirme a localização na janela que abriu...' : 'O navegador bloqueou a janela. Libere pop-ups para o Gaio, ou use o mapa / cole as coordenadas do Google Maps.';
     }
     window.addEventListener('message', e => {
       const d = e.data;
-      if (!d || d.tipo !== 'gps-fazenda' || (JANELA_GPS && e.source !== JANELA_GPS)) return;
+      if (!d || d.tipo !== 'gps-fazenda' || e.origin !== new URL(PAG_GPS).origin) return;
       if (d.erro) { el('status').textContent = 'Localização: ' + d.erro + '. Use o mapa ou cole o link do Google Maps.'; return; }
       el('status').textContent = ''; definirPonto(d.lat, d.lon, 'gps', 'Minha localização');
     });
 
     function usarGPS() {
       if (!navigator.geolocation) { el('status').textContent = 'Este navegador não informa a localização.'; return; }
-      if (gpsBloqueadoNoIframe()) return gpsJanela();
+      if (!window.isSecureContext || gpsBloqueadoNoIframe()) return gpsJanela();   // Gaio em http ou iframe sem permissão
       el('status').textContent = 'Pedindo a localização...';
       navigator.geolocation.getCurrentPosition(
         p => { el('status').textContent = ''; definirPonto(p.coords.latitude, p.coords.longitude, 'gps', 'Minha localização'); },
