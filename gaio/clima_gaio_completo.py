@@ -237,8 +237,37 @@ def um_dia(d, mlat, mlon):
     return d, out
 
 
+UF_SIGLA = {11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI", 23: "CE", 24: "RN",
+            25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA", 31: "MG", 32: "ES", 33: "RJ", 35: "SP", 41: "PR", 42: "SC",
+            43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF"}
+
+
+def existe(tabela):
+    try:
+        ler(f"SELECT 1 FROM {tabela} LIMIT 1"); return True
+    except Exception:
+        return False
+
+
+def municipios():
+    """ibge_municipios do Gaio; se não existir neste projeto, cria a partir da lista pública do IBGE (kelvins)."""
+    if existe(T_MUN):
+        return ler(f"SELECT codigo_ibge, uf, latitude, longitude FROM {T_MUN}")
+    log(f"{T_MUN} não existe neste projeto do Gaio: criando a partir da lista pública de municípios")
+    m = pd.read_csv(io.BytesIO(baixar("https://raw.githubusercontent.com/kelvins/municipios-brasileiros/main/csv/municipios.csv")))
+    m["uf"] = m["codigo_uf"].map(UF_SIGLA)
+    m = m[["codigo_ibge", "nome", "uf", "latitude", "longitude"]].sort_values(["uf", "nome"])
+    gravar(T_MUN, m)
+    log(f"{T_MUN}: {len(m)} municípios gravados")
+    return m
+
+
 def historico_cptec():
-    mun = ler(f"SELECT codigo_ibge, uf, latitude, longitude FROM {T_MUN}")
+    if not existe(T_PACK):
+        raise RuntimeError(f"a tabela {T_PACK} (histórico desde 2010) não está neste projeto do Gaio. Rode este Python no "
+                           f"MESMO projeto onde está o historico_clima_brasil, ou rode o historico_clima_brasil aqui uma vez "
+                           f"para trazer os anos anteriores.")
+    mun = municipios()
     mun["latitude"] = pd.to_numeric(mun["latitude"]); mun["longitude"] = pd.to_numeric(mun["longitude"])
     mun = mun.dropna().reset_index(drop=True)
     cods = mun["codigo_ibge"].astype(str).str.replace(r"\.0$", "", regex=True).tolist()
