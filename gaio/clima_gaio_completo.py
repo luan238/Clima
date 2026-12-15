@@ -21,7 +21,8 @@ T_PACK = "clima_c4_hist_anual"
 T_MUN = "ibge_municipios"
 DIAS_HIST = 20                   # dias recentes refeitos do CPTEC a cada execução
 ANO_INICIAL = 2010               # início do histórico
-MAX_MINUTOS = 20                 # tempo máximo de carga do histórico por execução (a carga inicial vai em partes)
+MAX_MINUTOS = 50                 # tempo máximo de carga do histórico por execução (o que faltar continua na próxima)
+MAX_LACUNAS = 120                # dias faltando que cada execução tenta completar
 FUSO_H = -3                      # dia local = horário de Brasília
 CPTEC = "https://ftp.cptec.inpe.br/modelos/tempo"
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
@@ -279,6 +280,8 @@ def montar_ano(ano, dias_baixar, mun, partir_do_gaio):
                 for v in A:
                     A[v][i] = numeros(atual.at[c, v], ndias)
     res = [r for r in paralelo(lambda d: um_dia(d, mlat, mlon), dias_baixar, 12) if r[1]]
+    if partir_do_gaio and not res:                       # nada novo no CPTEC: não regrava o ano
+        return False
     for d, out in res:
         for v, val in out.items():
             A[v][:, (d - ini).days] = np.round(val, 1)
@@ -330,6 +333,40 @@ def historico_cptec():
             montar_ano(ano, [d for d in recentes if d.year == ano], mun, True)
         elif ano == hoje.year:
             montar_ano(ano, [dt.date(ano, 1, 1) + dt.timedelta(days=k) for k in range((hoje - dt.date(ano, 1, 1)).days)], mun, False)
+
+    # lacunas: dias sem dado dentro dos anos já gravados (ex.: o CPTEC não tinha publicado). Baixa só esses dias.
+    if time.time() - INICIO < MAX_MINUTOS * 60:
+        completar_lacunas(mun, hoje, recentes)
+
+
+def completar_lacunas(mun, hoje, recentes):
+    br = ler(f"SELECT ano, chuva, tmax, tmin FROM {T_PACK} WHERE chave = 'BR'")
+    ja = set(recentes)
+    faltando = {}
+    for _, r in br.iterrows():
+        ano = int(r["ano"]); ini = dt.date(ano, 1, 1)
+        fim = min(dt.date(ano, 12, 31), hoje - dt.timedelta(days=1))
+        n = (fim - ini).days + 1
+        if n <= 0:
+            continue
+        vazio = np.zeros(n, bool)
+        for v in ("chuva", "tmax", "tmin"):
+            vazio |= np.isnan(numeros(r[v], n))
+        dias = [ini + dt.timedelta(days=int(k)) for k in np.flatnonzero(vazio)]
+        dias = [d for d in dias if d not in ja]
+        if dias:
+            faltando[ano] = dias
+    total = sum(len(d) for d in faltando.values())
+    if not total:
+        log("histórico completo: nenhum dia faltando"); return
+    log(f"histórico: {total} dias com dado faltando; completando até {MAX_LACUNAS} nesta execução")
+    resta = MAX_LACUNAS
+    for ano in sorted(faltando):
+        if resta <= 0 or time.time() - INICIO > MAX_MINUTOS * 60:
+            break
+        dias = faltando[ano][:resta]; resta -= len(dias)
+        if not montar_ano(ano, dias, mun, True):
+            log(f"{ano}: {len(dias)} dias ainda indisponíveis no CPTEC ({dias[0]} ... {dias[-1]})")
 
 
 def _executar():
