@@ -1577,13 +1577,14 @@
       function desenharLista() {
         const uf = document.getElementById('filtroEstado').value, atual = document.getElementById('filtroCidade').value;
         const t = normalizar(busca.value);
-        const base = uf === 'Todos' ? municipios : municipios.filter(function(m) { return m.uf === uf; });
+        // com texto na busca, procura em TODOS os municípios (o estado não limita); ao escolher, o estado muda sozinho
+        const base = (uf === 'Todos' || t) ? municipios : municipios.filter(function(m) { return m.uf === uf; });
         const achados = t ? base.filter(function(m) { return normalizar(m.nome + ' ' + m.uf).includes(t); }) : base;
         const sel = municipios.find(function(m) { return m.cod === atual; });
         let h = '';
         if (sel) h += '<div class="ms-grupo">Selecionado</div>' + item(sel.cod, sel.nome + ' - ' + sel.uf, true);
         if (!t) h += '<div class="ms-grupo">Média</div>' + item('Todos', uf === 'Todos' ? 'Todos (média Brasil)' : 'Todos (média ' + uf + ')', atual === 'Todos');
-        h += '<div class="ms-grupo">' + (uf === 'Todos' ? 'Todos os municípios' : 'Municípios de ' + uf) + '</div>';
+        h += '<div class="ms-grupo">' + ((uf === 'Todos' || t) ? 'Todos os municípios' : 'Municípios de ' + uf) + '</div>';
         h += achados.slice(0, MAX_LISTA).map(function(m) { return item(m.cod, m.nome + ' - ' + m.uf, m.cod === atual); }).join('');
         if (!achados.length) h += '<div class="ms-info">Nenhum município encontrado.</div>';
         listaEl.innerHTML = h;
