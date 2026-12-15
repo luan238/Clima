@@ -174,6 +174,24 @@
       .kpis { grid-template-columns: repeat(2, 1fr); }
     }
 
+    /* ===== Histórico: linha de cima, NOAA e mapas INMET ===== */
+    .dois-graficos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .dois-graficos > * { min-width: 0; }
+    .tres-mapas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .tres-mapas .card-cabecalho { flex-wrap: wrap; }
+    .noaa-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .noaa-item { margin: 0; min-width: 0; }
+    .noaa-item figcaption { font-size: 12.5px; font-weight: 700; color: #465166; margin: 0 2px 6px; text-transform: uppercase; }
+    .noaa-wrap { background: #fff; }
+    .noaa-img { cursor: zoom-in; }
+    .zoom { position: fixed; inset: 0; z-index: 5000; background: rgba(10, 16, 30, .88); display: flex; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
+    .zoom[hidden] { display: none; }
+    .zoom img { max-width: 96vw; max-height: 92vh; width: auto; height: auto; min-width: min(90vw, 700px); object-fit: contain; background: #fff; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.4); image-rendering: auto; }
+    .zoom-fechar { position: fixed; top: 14px; right: 18px; border: 0; background: #fff; color: var(--azul); width: 40px; height: 40px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+    @media (max-width: 1180px) { .tres-mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 900px) { .dois-graficos, .noaa-grade { grid-template-columns: 1fr; } }
+    @media (max-width: 760px) { .tres-mapas { grid-template-columns: 1fr; } }
+
     /* ===== Modo previsão no ponto ===== */
     .modo-nav { display: inline-flex; gap: 4px; background: #fff; border: 1px solid var(--borda); border-radius: 11px; padding: 4px; margin: 0 3px 14px; box-shadow: var(--sombra); flex-wrap: wrap; }
     .modo-btn { border: 0; background: transparent; color: var(--azul); border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; gap: 7px; align-items: center; }
@@ -314,35 +332,19 @@
       </div>
     </section>
 
-    <!-- KPIs -->
-    <section class="kpis">
-      <article class="card stat-card">
-        <div class="stat-valor" id="kpiChuva">0,0<span>mm</span></div>
-        <div class="stat-icone"><i class="fa-solid fa-droplet"></i></div>
-        <div class="stat-label">Média de Chuva<br>por Dia (mm)</div>
-      </article>
-      <article class="card stat-card vermelho">
-        <div class="stat-valor" id="kpiTmax">0,0<span>°C</span></div>
-        <div class="stat-icone"><i class="fa-solid fa-temperature-arrow-up"></i></div>
-        <div class="stat-label">Temperatura<br>Máxima (°C)</div>
-      </article>
-      <article class="card stat-card">
-        <div class="stat-valor" id="kpiTmin">0,0<span>°C</span></div>
-        <div class="stat-icone"><i class="fa-solid fa-temperature-arrow-down"></i></div>
-        <div class="stat-label">Temperatura<br>Mínima (°C)</div>
-      </article>
-      <article class="card stat-card laranja">
-        <div class="stat-valor" id="kpiDiasChuva">0</div>
-        <div class="stat-icone"><i class="fa-solid fa-calendar-days"></i></div>
-        <div class="stat-label">Dias de Chuva<br>no Período</div>
-      </article>
-    </section>
-    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE e SAMeT)</p>
 
-    <section class="card grafico-card" style="margin-bottom: 14px;">
+
+    <section class="dois-graficos">
+    <section class="card grafico-card" style="margin-bottom: 0;">
       <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;"><h2 class="card-titulo" id="tituloPrecipitacaoAcumulada">Precipitação Acumulada [mm]</h2><div class="ms-anos" id="anosSel_acum"></div></div>
       <div class="chart-full-container"><canvas id="graficoPrecipitacaoAcumulada"></canvas></div>
       <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
+    </section>
+    <section class="card grafico-card" style="margin-bottom: 0;">
+      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;"><h2 class="card-titulo" id="tituloGraficoComparativo">Média Mensal de Chuvas [mm] — Todas as Safras</h2><div class="ms-anos" id="anosSel_comp"></div></div>
+      <div class="chart-full-container"><canvas id="graficoAnos"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
+    </section>
     </section>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
@@ -351,29 +353,30 @@
       <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
-    <section class="card grafico-card" style="margin-bottom: 14px;">
-      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPerfilMensalDias">Perfil Mensal Apenas Dias com Chuva (mm)</h2></div>
-      <div class="chart-full-container"><canvas id="graficoPerfilMensalDiasComChuva"></canvas></div>
-      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
+    <section class="card grafico-card" style="margin-bottom: 14px; min-height: 0;">
+      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-cloud-showers-heavy" style="color: var(--laranja);"></i>
+          <h2 class="card-titulo" id="tituloNoaa">Previsão de Chuva NOAA (GFS Ensemble) — Próximos 7 dias</h2>
+        </div>
+        <div class="filtro-previsao-dias" id="noaaSemana">
+          <button type="button" class="btn-previsao ativo" data-semana="1">Próx. 7 dias</button>
+          <button type="button" class="btn-previsao" data-semana="2">Dias 8 a 14</button>
+        </div>
+      </div>
+      <div class="noaa-grade">
+        <figure class="noaa-item"><figcaption>Total previsto (mm)</figcaption>
+          <div class="mapa-wrap noaa-wrap"><img id="imgNoaaTotal" class="mapa-imagem noaa-img" alt="Previsão de chuva total NOAA" title="Clique para ampliar" />
+            <div class="mapa-loading" id="loadingNoaaTotal"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div></div></figure>
+        <figure class="noaa-item"><figcaption>Anomalia (mm, diferença para o normal)</figcaption>
+          <div class="mapa-wrap noaa-wrap"><img id="imgNoaaAnomalia" class="mapa-imagem noaa-img" alt="Anomalia de chuva NOAA" title="Clique para ampliar" />
+            <div class="mapa-loading" id="loadingNoaaAnomalia"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div></div></figure>
+      </div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: NOAA/CPC (GFS Ensemble com correção de viés) · clique no mapa para ampliar</p>
     </section>
 
-    <section class="quatro-mapas">
-      <article class="card grafico-card" style="margin-bottom: 0;">
-        <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <i class="fa-solid fa-cloud-showers-heavy" style="color: var(--laranja);"></i>
-            <h2 class="card-titulo" id="tituloMapaPrevisao">Previsão de Chuva Acumulada — Próximos 7 dias</h2>
-          </div>
-          <div class="filtro-previsao-dias">
-            <button type="button" id="btnPrevisao7" class="btn-previsao ativo" data-dias="7">Próx. 7 dias</button>
-            <button type="button" id="btnPrevisao10" class="btn-previsao" data-dias="10">Próx. 10 dias</button>
-          </div>
-        </div>
-        <div class="mapa-wrap">
-          <img id="imgPrevisaoChuva" class="mapa-imagem" alt="Mapa de previsão de chuva acumulada" />
-          <div class="mapa-loading" id="loadingPrevisaoChuva"><i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…</div>
-        </div>
-        </article>
+
+    <section class="tres-mapas">
 
       <article class="card grafico-card" style="margin-bottom: 0;">
         <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
@@ -429,14 +432,8 @@
         </div>
       </article>
     </section>
-    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (BAM) e INMET (prognóstico mensal de precipitação)</p>
+    <p style="margin: -6px 3px 14px; font-size: 11px; color: var(--texto-2);">Fonte: INMET (prognóstico mensal de precipitação)</p>
 
-    <!-- Gráfico Comparativo: Título dinâmico Todas as Safras vs Todos os Anos -->
-    <section class="card grafico-card" style="margin-bottom: 14px;">
-      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;"><h2 class="card-titulo" id="tituloGraficoComparativo">Média Mensal de Chuvas [mm] — Todas as Safras</h2><div class="ms-anos" id="anosSel_comp"></div></div>
-      <div class="chart-container"><canvas id="graficoAnos"></canvas></div>
-      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
-    </section>
 
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloMensalStats">Média Mensal de Chuvas [mm]</h2></div>
@@ -466,6 +463,7 @@
     </section>
 
     </div><!-- /modoHistorico -->
+    <div class="zoom" id="zoomMapa" hidden><button type="button" class="zoom-fechar" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button><img id="zoomImg" alt="Mapa ampliado" /></div>
   </main>
 
   <script>
@@ -592,7 +590,7 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: { size: 10 } } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
           scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 14 } }, y: { grid: { color: '#e2e8f0' }, title: { display: true, text: 'mm acumulados', font: { size: 11, weight: 'bold' } } } }
         }
       });
@@ -868,6 +866,7 @@
     }
 
     function atualizarKPIs(dadosAnoAtual, dadosContextoGeral) {
+      if (!document.getElementById('kpiChuva')) return;   // cards do topo retirados do Histórico
       if(dadosAnoAtual.length === 0) {
         document.getElementById('kpiChuva').innerHTML = '0,0<span>mm</span>';
         document.getElementById('kpiTmax').innerHTML = '0,0<span>°C</span>';
@@ -918,6 +917,7 @@
     }
 
     function montarConfigPerfilMensal(labels, totais, medias, labelLinha) {
+      const semLinha = !labelLinha;
       return {
         data: {
           labels: labels,
@@ -934,20 +934,20 @@
               tension: 0.35, yAxisID: 'y1', order: 1,
               datalabels: { display: true, color: '#3a4256', anchor: 'end', align: 'top', font: { weight: 'bold', size: 10.5 }, formatter: function(v) { return fmtNum(v); } }
             }
-          ]
+          ].filter(function(d) { return !(semLinha && d.type === 'line'); })
         },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 10, font: { size: 13 } } },
             tooltip: { callbacks: { label: function(context) { return context.dataset.label + ': ' + fmtNumTooltip(context.parsed.y) + ' mm'; } } },
             datalabels: { display: true }
           },
           scales: {
             x: { grid: { display: false }, title: { display: true, text: 'MESES', font: { size: 11, weight: 'bold' } } },
             y: { position: 'left', beginAtZero: true, grid: { color: '#e2e8f0' } },
-            y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } }
+            y1: { display: !semLinha, position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } }
           }
         }
       };
@@ -957,11 +957,7 @@
       const obj = calcularPerfilMensal(dadosConjunto, fProd);
       const ctx1 = document.getElementById('graficoPerfilMensal').getContext('2d');
       if (chartPerfilMensal) chartPerfilMensal.destroy();
-      chartPerfilMensal = new Chart(ctx1, montarConfigPerfilMensal(obj.meses, obj.totais, obj.mediaPorDiaCalendario, 'Média Chuva Diária'));
-
-      const ctx2 = document.getElementById('graficoPerfilMensalDiasComChuva').getContext('2d');
-      if (chartPerfilMensalDiasComChuva) chartPerfilMensalDiasComChuva.destroy();
-      chartPerfilMensalDiasComChuva = new Chart(ctx2, montarConfigPerfilMensal(obj.meses, obj.totais, obj.mediaPorDiaComChuva, 'Média nos Dias com Chuva'));
+      chartPerfilMensal = new Chart(ctx1, montarConfigPerfilMensal(obj.meses, obj.totais, obj.mediaPorDiaCalendario, null));   // só as barras (sem a linha cinza)
     }
 
     function desenharGraficoComparativo(baseCompleta, isModoSafra, fProd, grupoSelecionado) {
@@ -1014,7 +1010,7 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: {size:10} } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
           scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
         }
       });
@@ -1080,7 +1076,7 @@
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
           plugins: {
-            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: {size:10} } },
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } },
             tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks }
           },
           scales: {
@@ -1160,7 +1156,7 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: {size:11} } } },
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } } },
           scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
         }
       });
@@ -1248,7 +1244,7 @@
           options: {
             responsive: true, maintainAspectRatio: false,
             interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6 } } },
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } } },
             scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
           }
         });
@@ -1517,7 +1513,6 @@
 
         if (!window.redesenharApenasMes) {
           document.getElementById('tituloPerfilMensal').innerText = 'Perfil Mensal da Curva de Chuvas (mm) - ' + rotuloDashboard;
-          document.getElementById('tituloPerfilMensalDias').innerText = 'Perfil Mensal Apenas Dias com Chuva (mm) - ' + rotuloDashboard;
           document.getElementById('tituloMensalStats').innerText = 'Média Mensal de Chuvas [mm] - ' + rotuloDashboard;
 
           let anoComparacao = fAno;
@@ -1613,10 +1608,47 @@
       });
     }
 
+    // =====================================================================================
+    // PREVISÃO DE CHUVA NOAA/CPC (GFS Ensemble com correção de viés) — semana 1 (dias 1-7) e
+    // semana 2 (dias 8-14), total e anomalia. A NOAA atualiza as imagens todo dia no mesmo endereço.
+    // =====================================================================================
+    const NOAA_BASE = 'https://www.cpc.ncep.noaa.gov/products/JAWF_Monitoring/GFS/BR_curr.p.gfs';
+    function carregarNoaa(semana) {
+      const titulo = document.getElementById('tituloNoaa');
+      if (!titulo) return;
+      titulo.textContent = 'Previsão de Chuva NOAA (GFS Ensemble) — ' + (semana === 2 ? 'Dias 8 a 14' : 'Próximos 7 dias');
+      const versao = new Date().toISOString().slice(0, 10);        // evita o navegador mostrar a imagem de ontem
+      [['imgNoaaTotal', 'loadingNoaaTotal', 'a'], ['imgNoaaAnomalia', 'loadingNoaaAnomalia', 'b']].forEach(function(x) {
+        const img = document.getElementById(x[0]), el = document.getElementById(x[1]);
+        el.classList.remove('erro'); el.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…'; el.hidden = false;
+        img.onload = function() { el.hidden = true; };
+        img.onerror = function() { el.classList.add('erro'); el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Mapa da NOAA indisponível no momento.'; el.hidden = false; };
+        img.src = NOAA_BASE + semana + x[2] + '.gif?v=' + versao;
+      });
+    }
+    function configurarNoaaEZoom() {
+      const grupo = document.getElementById('noaaSemana');
+      if (grupo) grupo.querySelectorAll('button').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          grupo.querySelectorAll('button').forEach(function(b) { b.classList.toggle('ativo', b === btn); });
+          carregarNoaa(+btn.dataset.semana);
+        });
+      });
+      // clique no mapa da NOAA abre a imagem grande; clique fora, no X ou Esc fecha
+      const zoom = document.getElementById('zoomMapa'), zImg = document.getElementById('zoomImg');
+      if (!zoom) return;
+      document.querySelectorAll('.noaa-img').forEach(function(img) {
+        img.style.cursor = 'zoom-in';
+        img.addEventListener('click', function() { if (img.src) { zImg.src = img.src; zoom.hidden = false; } });
+      });
+      zoom.addEventListener('click', function() { zoom.hidden = true; });
+      document.addEventListener('keydown', function(e) { if (e.key === 'Escape') zoom.hidden = true; });
+    }
+
     async function iniciarPainel() {
+      configurarNoaaEZoom();
       try {
-        configurarBotoesPrevisao();
-        carregarMapaPrevisao(7);
+        carregarNoaa(1);
         carregarPrognosticoInmet();
       } catch (e) { console.error('Erro ao iniciar mapa de previsão:', e); }
 
