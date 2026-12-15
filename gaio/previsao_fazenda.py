@@ -8,6 +8,8 @@ Tabelas:
                                   e do ECMWF SEAS5 controle/média (0-90 dias). Refeita todo dia.
   T2_COPERNICUS_altitude_grade    relevo Copernicus DEM 90 m, média a cada ~1,8 km (2.400 linhas).
                                   Gravada só na primeira execução (não muda).
+  T3_CPTEC_mapa_previsao          endereço do mapa de chuva acumulada do CPTEC (BAM, 7 e 10 dias) da rodada
+                                  mais recente que está OK (o CPTEC às vezes publica a imagem em branco).
 
 O painel também usa as tabelas ibge_municipios e clima_c4_hist_anual (do historico_clima_brasil).
 Agende todo dia depois das 08h (o GitHub publica a previsão por volta das 07h).
@@ -24,6 +26,7 @@ TOKEN = "COLE_AQUI_O_TOKEN_DO_GITHUB"      # fine-grained token: só o repo clim
 REPO = "luan238/clima"
 T_GRADE = "T1_NOAA_ECMWF_previsao_grade"
 T_ALT = "T2_COPERNICUS_altitude_grade"
+T_BAM = "T3_CPTEC_mapa_previsao"
 LOTE = 5_000
 
 API = f"https://api.github.com/repos/{REPO}"
@@ -96,6 +99,31 @@ def gravar(tabela, df, substituir=True):
     print(f"{tabela}: {len(df)} linhas", flush=True)
 
 
+def mapas_bam():
+    """Acha, para 7 e 10 dias, a rodada mais recente do mapa BAM do CPTEC que não veio em branco.
+    Imagem boa tem ~1 MB; a imagem em branco que o CPTEC às vezes publica tem poucos KB."""
+    import datetime as dt
+    hoje = dt.datetime.utcnow().date()
+    linhas = []
+    for dias, horas in ((7, 168), (10, 240)):
+        for atraso in range(4):
+            d = hoje - dt.timedelta(days=atraso)
+            url = (f"https://s1.cptec.inpe.br/grafico/Modelos/Global_BAM/pn/prec_acum/{d:%Y/%m/%d}/00/"
+                   f"Global_BAM_prec_acum_bra_{d:%Y%m%d}00z_{horas:03d}z.png")
+            try:
+                r = requests.get(url, timeout=60)
+                ok = r.status_code == 200 and "image" in r.headers.get("content-type", "") and len(r.content) > 100_000
+            except Exception:
+                ok = False
+            if ok:
+                linhas.append({"dias": dias, "rodada": f"{d:%Y-%m-%d}", "url": url})
+                break
+            print(f"mapa BAM {dias} dias da rodada {d} indisponível ou em branco", flush=True)
+    if linhas:
+        gravar(T_BAM, pd.DataFrame(linhas))
+        print("mapas BAM:", {l["dias"]: l["rodada"] for l in linhas}, flush=True)
+
+
 def _executar():
     # relevo: fixo, grava só uma vez (ou se estiver incompleto)
     if contar(T_ALT) < 2400:
@@ -104,6 +132,10 @@ def _executar():
     g = asset("previsao", "previsao_grade.parquet")
     gravar(T_GRADE, g)
     print("previsão de", g["data_ini"].iloc[0], "| GFS", g["rodada_gfs"].iloc[0], "| SEAS5", g["rodada_seas5"].iloc[0], flush=True)
+    try:
+        mapas_bam()
+    except Exception as e:                       # não deixa o mapa do CPTEC atrapalhar a previsão
+        print("[AVISO] mapas BAM:", e, flush=True)
     print("pronto", flush=True)
 
 

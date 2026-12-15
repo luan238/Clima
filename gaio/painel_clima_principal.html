@@ -1362,8 +1362,36 @@
       return `https://s1.cptec.inpe.br/grafico/Modelos/${MODELO_PREVISAO}/pn/prec_acum/${y}/${m}/${d}/00/${MODELO_PREVISAO}_prec_acum_${REGIAO_PREVISAO}_${y}${m}${d}00z_${horasStr}z.png`;
     }
 
-    function carregarMapaPrevisao(diasPrevisao, diasAtrasNaRodada) {
+    // O CPTEC às vezes publica a imagem em branco (ex.: 15/12/2026, 7 dias). O navegador não consegue ver o
+    // conteúdo dessa imagem, então o Python previsao_fazenda confere todo dia e grava na T3_CPTEC_mapa_previsao
+    // o endereço da rodada mais recente que está boa. Se a tabela não estiver no Context, usa a lógica antiga.
+    const T_BAM = 'T3_CPTEC_mapa_previsao';
+    let MAPAS_BAM = null;
+    async function mapasBamVerificados() {
+      if (MAPAS_BAM) return MAPAS_BAM;
+      MAPAS_BAM = {};
+      try {
+        if (typeof context === 'undefined' || !context.query) return MAPAS_BAM;
+        const r = comoLista(await context.query.select(['dias', 'rodada', 'url']).from(T_BAM).limit(20).run());
+        r.forEach(function(x) { MAPAS_BAM[String(x.dias)] = { url: String(x.url), rodada: String(x.rodada).slice(0, 10) }; });
+      } catch (e) { console.warn('Sem ' + T_BAM + ' no Context: usando a rodada do dia.', e); }
+      return MAPAS_BAM;
+    }
+
+    async function carregarMapaPrevisao(diasPrevisao, diasAtrasNaRodada) {
       diasAtrasNaRodada = diasAtrasNaRodada || 0;
+      const verif = diasAtrasNaRodada === 0 ? (await mapasBamVerificados())[String(diasPrevisao)] : null;
+      if (verif) {
+        const imgV = document.getElementById('imgPrevisaoChuva'), elV = document.getElementById('loadingPrevisaoChuva');
+        const hojeIso = new Date().toISOString().slice(0, 10);
+        document.getElementById('tituloMapaPrevisao').textContent = `Previsão de Chuva Acumulada — Próximos ${diasPrevisao} dias` +
+          (verif.rodada < hojeIso ? ` (rodada de ${verif.rodada.split('-').reverse().join('/')})` : '');
+        if (elV) { elV.classList.remove('erro'); elV.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Carregando mapa oficial…'; elV.hidden = false; }
+        imgV.onload = function() { if (elV) elV.hidden = true; };
+        imgV.onerror = function() { carregarMapaPrevisao(diasPrevisao, 1); };   // endereço gravado falhou: volta à lógica antiga
+        imgV.src = verif.url;
+        return;
+      }
       const MAX_TENTATIVAS_RODADA = 3; // hoje, ontem, anteontem
       const imgEl = document.getElementById('imgPrevisaoChuva');
       const elLoading = document.getElementById('loadingPrevisaoChuva');
