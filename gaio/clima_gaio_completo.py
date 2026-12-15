@@ -4,8 +4,9 @@ Atualiza TODO DIA, direto das fontes oficiais e sem passar pelo GitHub, os dados
   1. Previsão NOAA GFS (até 15 dias) nos 12.147 pontos da grade de 0,25 grau do Brasil
      -> tabela T1_NOAA_ECMWF_previsao_grade (colunas gfs_*; usada pela aba "Previsão Personalizada").
         As colunas do SEAS5 (ctrl_*, s5_chuva), se existirem, são mantidas como estão.
-  2. Histórico observado CPTEC (MERGE = chuva, SAMeT = máxima e mínima) dos últimos 20 dias
-     -> tabela clima_c4_hist_anual (ano atual; o CPTEC revisa os dias recentes).
+  2. Histórico observado CPTEC (MERGE = chuva, SAMeT = máxima e mínima) desde 2010
+     -> tabela clima_c4_hist_anual. Na primeira vez monta os anos que faltam (em partes de até 20 min:
+        rode de novo até não aparecer mais o aviso "ainda faltam"); depois refaz só os últimos 20 dias.
 
 Usa o que já está no Gaio: T1_NOAA_ECMWF_previsao_grade (lista de pontos), ibge_municipios e
 clima_c4_hist_anual (anos anteriores, que não mudam). T2_COPERNICUS_altitude_grade é fixa.
@@ -19,6 +20,8 @@ T_GRADE = "T1_NOAA_ECMWF_previsao_grade"
 T_PACK = "clima_c4_hist_anual"
 T_MUN = "ibge_municipios"
 DIAS_HIST = 20                   # dias recentes refeitos do CPTEC a cada execução
+ANO_INICIAL = 2010               # início do histórico
+MAX_MINUTOS = 20                 # tempo máximo de carga do histórico por execução (a carga inicial vai em partes)
 FUSO_H = -3                      # dia local = horário de Brasília
 CPTEC = "https://ftp.cptec.inpe.br/modelos/tempo"
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
@@ -262,56 +265,71 @@ def municipios():
     return m
 
 
-def historico_cptec():
-    if not existe(T_PACK):
-        raise RuntimeError(f"a tabela {T_PACK} (histórico desde 2010) não está neste projeto do Gaio. Rode este Python no "
-                           f"MESMO projeto onde está o historico_clima_brasil, ou rode o historico_clima_brasil aqui uma vez "
-                           f"para trazer os anos anteriores.")
-    mun = municipios()
-    mun["latitude"] = pd.to_numeric(mun["latitude"]); mun["longitude"] = pd.to_numeric(mun["longitude"])
-    mun = mun.dropna().reset_index(drop=True)
+def montar_ano(ano, dias_baixar, mun, partir_do_gaio):
+    """Baixa os dias pedidos do CPTEC e grava o ano inteiro na clima_c4_hist_anual (municípios, estados e Brasil)."""
     cods = mun["codigo_ibge"].astype(str).str.replace(r"\.0$", "", regex=True).tolist()
+    ufs = mun["uf"].astype(str).to_numpy()
     mlat, mlon = mun["latitude"].to_numpy(), mun["longitude"].to_numpy()
-    hoje = (dt.datetime.utcnow() + dt.timedelta(hours=FUSO_H)).date()
-    dias = [hoje - dt.timedelta(days=k) for k in range(DIAS_HIST, 0, -1)]
-    res = [r for r in paralelo(lambda d: um_dia(d, mlat, mlon), dias, 8) if r[1]]
-    if not res:
-        log("[AVISO] CPTEC sem dados novos; histórico mantido"); return
-    log(f"CPTEC: {len(res)} dias baixados (até {max(d for d, _ in res)})")
-
-    for ano in sorted({d.year for d, _ in res}):
-        ini = dt.date(ano, 1, 1); ndias = (dt.date(ano, 12, 31) - ini).days + 1
-        atual = ler(f"SELECT chave, chuva, tmax, tmin FROM {T_PACK} WHERE ano = '{ano}'")
-        atual = atual[~atual["chave"].astype(str).str.startswith(("UF:", "BR"))].set_index("chave")
-        A = {v: np.full((len(cods), ndias), np.nan) for v in ("chuva", "tmax", "tmin")}
+    ini = dt.date(ano, 1, 1); ndias = (dt.date(ano, 12, 31) - ini).days + 1
+    A = {v: np.full((len(cods), ndias), np.nan) for v in ("chuva", "tmax", "tmin")}
+    if partir_do_gaio:                                   # ano já no Gaio: só os dias recentes mudam
+        atual = ler(f"SELECT chave, chuva, tmax, tmin FROM {T_PACK} WHERE ano = '{ano}'").set_index("chave")
         for i, c in enumerate(cods):
             if c in atual.index:
                 for v in A:
                     A[v][i] = numeros(atual.at[c, v], ndias)
-        for d, out in res:
-            if d.year != ano:
-                continue
-            k = (d - ini).days
-            for v, val in out.items():
-                A[v][:, k] = np.round(val, 1)
-        tem = np.where(np.isfinite(A["chuva"]).any(0) | np.isfinite(A["tmax"]).any(0) | np.isfinite(A["tmin"]).any(0))[0]
-        if not len(tem):
-            continue
-        nd = int(tem.max()) + 1
-        ufs = mun["uf"].astype(str).to_numpy()
-        linhas = [pd.DataFrame({"chave": cods, "uf": ufs, **{v: texto(A[v][:, :nd]) for v in A}})]
-        import warnings
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")           # média de dia sem nenhum dado = vazio
-            for u in sorted(set(ufs)):
-                s = ufs == u
-                linhas.append(pd.DataFrame({"chave": ["UF:" + u], "uf": [u], **{v: texto(np.nanmean(A[v][s, :nd], 0, keepdims=True)) for v in A}}))
-            linhas.append(pd.DataFrame({"chave": ["BR"], "uf": ["BR"], **{v: texto(np.nanmean(A[v][:, :nd], 0, keepdims=True)) for v in A}}))
-        pacote = pd.concat(linhas, ignore_index=True)
-        pacote.insert(2, "ano", str(ano)); pacote.insert(3, "dias", str(nd))
-        pacote = pacote[["chave", "uf", "ano", "dias", "chuva", "tmax", "tmin"]]
-        gravar(T_PACK, pacote, apagar_sql=f"ALTER TABLE {T_PACK} DELETE WHERE ano = '{ano}' SETTINGS mutations_sync = 2")
-        log(f"{T_PACK} {ano}: {len(pacote)} linhas, até {ini + dt.timedelta(days=nd - 1)}")
+    res = [r for r in paralelo(lambda d: um_dia(d, mlat, mlon), dias_baixar, 12) if r[1]]
+    for d, out in res:
+        for v, val in out.items():
+            A[v][:, (d - ini).days] = np.round(val, 1)
+    tem = np.where(np.isfinite(A["chuva"]).any(0) | np.isfinite(A["tmax"]).any(0) | np.isfinite(A["tmin"]).any(0))[0]
+    if not len(tem):
+        log(f"[AVISO] {ano}: CPTEC sem dados"); return False
+    nd = int(tem.max()) + 1
+    linhas = [pd.DataFrame({"chave": cods, "uf": ufs, **{v: texto(A[v][:, :nd]) for v in A}})]
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")                  # média de dia sem nenhum dado = vazio
+        for u in sorted(set(ufs)):
+            s_ = ufs == u
+            linhas.append(pd.DataFrame({"chave": ["UF:" + u], "uf": [u], **{v: texto(np.nanmean(A[v][s_, :nd], 0, keepdims=True)) for v in A}}))
+        linhas.append(pd.DataFrame({"chave": ["BR"], "uf": ["BR"], **{v: texto(np.nanmean(A[v][:, :nd], 0, keepdims=True)) for v in A}}))
+    pacote = pd.concat(linhas, ignore_index=True)
+    pacote.insert(2, "ano", str(ano)); pacote.insert(3, "dias", str(nd))
+    pacote = pacote[["chave", "uf", "ano", "dias", "chuva", "tmax", "tmin"]]
+    gravar(T_PACK, pacote, apagar_sql=f"ALTER TABLE {T_PACK} DELETE WHERE ano = '{ano}' SETTINGS mutations_sync = 2")
+    log(f"{T_PACK} {ano}: {len(pacote)} linhas, {len(res)} dias baixados, até {ini + dt.timedelta(days=nd - 1)}")
+    return True
+
+
+def historico_cptec():
+    mun = municipios()
+    mun["latitude"] = pd.to_numeric(mun["latitude"]); mun["longitude"] = pd.to_numeric(mun["longitude"])
+    mun = mun.dropna(subset=["latitude", "longitude"]).reset_index(drop=True)
+    esperado = len(mun) + mun["uf"].nunique() + 1
+    hoje = (dt.datetime.utcnow() + dt.timedelta(hours=FUSO_H)).date()
+    presentes = {}
+    if existe(T_PACK):
+        c = ler(f"SELECT ano, count() AS n FROM {T_PACK} GROUP BY ano")
+        presentes = {str(a): int(n) for a, n in zip(c["ano"], pd.to_numeric(c["n"]))}
+    completos = {a for a, n in presentes.items() if n >= esperado}
+
+    # carga dos anos que faltam (desde 2010), em partes: cada execução usa até MAX_MINUTOS
+    faltam = [a for a in range(ANO_INICIAL, hoje.year) if str(a) not in completos]
+    for ano in faltam:
+        if time.time() - INICIO > MAX_MINUTOS * 60:
+            log(f"[AVISO] ainda faltam {len(faltam) - faltam.index(ano)} anos do histórico: rode de novo para continuar")
+            break
+        dias = [dt.date(ano, 1, 1) + dt.timedelta(days=k) for k in range((dt.date(ano, 12, 31) - dt.date(ano, 1, 1)).days + 1)]
+        montar_ano(ano, dias, mun, False)
+
+    # ano atual: refaz os últimos dias (o CPTEC revisa os recentes); se o ano ainda não existe, monta inteiro
+    recentes = [hoje - dt.timedelta(days=k) for k in range(DIAS_HIST, 0, -1)]
+    for ano in sorted({d.year for d in recentes}):
+        if str(ano) in completos or (ano == hoje.year and str(ano) in presentes):
+            montar_ano(ano, [d for d in recentes if d.year == ano], mun, True)
+        elif ano == hoje.year:
+            montar_ano(ano, [dt.date(ano, 1, 1) + dt.timedelta(days=k) for k in range((hoje - dt.date(ano, 1, 1)).days)], mun, False)
 
 
 def _executar():
