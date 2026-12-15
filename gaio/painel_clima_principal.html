@@ -347,6 +347,28 @@
     </section>
     </section>
 
+    <section class="dois-graficos">
+    <section class="card grafico-card" style="margin-bottom: 0;">
+      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloDiario">Perfil Diário de Chuvas [mm]</h2></div>
+      <div class="chart-full-container"><canvas id="graficoDiarioStats"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
+    </section>
+    <section class="card grafico-card" style="margin-bottom: 0;">
+      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+        <h2 class="card-titulo" id="tituloAcumPeriodo">Chuva Acumulada no Período [mm]</h2>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; font-weight: 600; color: #465166;">
+          <label for="acumDe">DE</label>
+          <select id="acumDe" style="height: 32px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 8px; font-size: 12px;"></select>
+          <label for="acumAte">ATÉ</label>
+          <select id="acumAte" style="height: 32px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 8px; font-size: 12px;"></select>
+          <div class="ms-anos" id="anosSel_periodo"></div>
+        </div>
+      </div>
+      <div class="chart-full-container"><canvas id="graficoAcumPeriodo"></canvas></div>
+      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
+    </section>
+    </section>
+
     <section class="card grafico-card" style="margin-bottom: 14px;">
       <div class="card-cabecalho"><h2 class="card-titulo" id="tituloPerfilMensal">Perfil Mensal da Curva de Chuvas (mm)</h2></div>
       <div class="chart-full-container"><canvas id="graficoPerfilMensal"></canvas></div>
@@ -441,26 +463,7 @@
       <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
     </section>
 
-    <section class="card grafico-card">
-      <div class="card-cabecalho"><h2 class="card-titulo" id="tituloDiario">Perfil Diário de Chuvas [mm]</h2></div>
-      <div class="chart-full-container"><canvas id="graficoDiarioStats"></canvas></div>
-      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
-    </section>
 
-    <section class="card grafico-card" style="margin-top: 14px;">
-      <div class="card-cabecalho" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-        <h2 class="card-titulo" id="tituloAcumPeriodo">Chuva Acumulada no Período [mm]</h2>
-        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; font-weight: 600; color: #465166;">
-          <label for="acumDe">DE</label>
-          <select id="acumDe" style="height: 32px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 8px; font-size: 12px;"></select>
-          <label for="acumAte">ATÉ</label>
-          <select id="acumAte" style="height: 32px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 8px; font-size: 12px;"></select>
-          <div class="ms-anos" id="anosSel_periodo"></div>
-        </div>
-      </div>
-      <div class="chart-full-container"><canvas id="graficoAcumPeriodo"></canvas></div>
-      <p style="margin: 8px 3px -2px; font-size: 11px; color: var(--texto-2);">Fonte: CPTEC/INPE (MERGE)</p>
-    </section>
 
     </div><!-- /modoHistorico -->
     <div class="zoom" id="zoomMapa" hidden><button type="button" class="zoom-fechar" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button><img id="zoomImg" alt="Mapa ampliado" /></div>
