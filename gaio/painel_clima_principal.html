@@ -1637,10 +1637,10 @@
           carregarNoaa(+btn.dataset.semana);
         });
       });
-      // clique no mapa da NOAA abre a imagem grande; clique fora, no X ou Esc fecha
+      // clique nos mapas da NOAA e do INMET abre a imagem grande; clique fora, no X ou Esc fecha
       const zoom = document.getElementById('zoomMapa'), zImg = document.getElementById('zoomImg');
       if (!zoom) return;
-      document.querySelectorAll('.noaa-img').forEach(function(img) {
+      document.querySelectorAll('.noaa-img, .tres-mapas .mapa-imagem').forEach(function(img) {
         img.style.cursor = 'zoom-in';
         img.addEventListener('click', function() { if (img.src) { zImg.src = img.src; zoom.hidden = false; } });
       });
