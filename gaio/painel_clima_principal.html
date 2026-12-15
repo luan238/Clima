@@ -1648,16 +1648,21 @@
         const r = await pConsultar(T_MUN, ['codigo_ibge', 'nome', 'uf', 'latitude', 'longitude']);
         P.mun = r.map(x => ({ cod: String(x.codigo_ibge), nome: String(x.nome || ''), uf: String(x.uf || ''), lat: pNum(x.latitude), lon: pNum(x.longitude) })).filter(m => m.lat != null && m.lon != null);
         const i = (await pConsultar(P.T_GRADE, ['data_ini', 'rodada_gfs'], null, 1))[0];
-        pStatus(i ? `Previsão de ${String(i.data_ini).slice(0, 10).split('-').reverse().join('/')} (NOAA GFS)` : 'Tabela ' + P.T_GRADE + ' vazia: rode o Python previsao_fazenda no Gaio.');
+        const dIni = i ? String(i.data_ini).slice(0, 10) : '', hojeIso = pIso(new Date());
+        pStatus(!i ? 'Tabela ' + P.T_GRADE + ' vazia: rode o Python previsao_fazenda no Gaio.'
+          : dIni < hojeIso ? `Atenção: a previsão no Gaio é de ${dIni.split('-').reverse().join('/')} (desatualizada). Rode o Python previsao_fazenda no Gaio — o GitHub publica a nova todo dia por volta das 4h.`
+          : `Previsão de ${dIni.split('-').reverse().join('/')} (NOAA GFS)`);
       } catch (e) { pStatus('Erro ao consultar as tabelas (marque ' + P.T_GRADE + ' e ' + P.T_ALT + ' no Context): ' + ((e && e.message) || e)); }
       if (window.L) {
         P.mapa = L.map('pMapa').setView([-14.5, -52], 4);
-        // Satélite: Sentinel-2 cloudless (EOX, imagens de 2016, licença CC BY 4.0 — uso comercial liberado) + nomes de cidades/estradas
-        const eox = 'https://tiles.maps.eox.at/wmts/1.0.0/{c}/default/g/{z}/{y}/{x}.{f}';
+        // Satélite: Esri World Imagery (a imagem mais nítida e recente disponível sem chave; no MT, ex.: 0,34 m de jul/2025)
+        // + nomes de cidades, limites e estradas por cima. A data/resolução da imagem do ponto aparece no quadro ao lado.
+        const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/{s}/MapServer/tile/{z}/{y}/{x}';
         const satelite = L.layerGroup([
-          L.tileLayer(eox.replace('{c}', 's2cloudless_3857').replace('{f}', 'jpg'), { maxZoom: 18, maxNativeZoom: 15,
-            attribution: '<a href="https://s2maps.eu" target="_blank">Sentinel-2 cloudless</a> by EOX (Copernicus Sentinel 2016)' }),
-          L.tileLayer(eox.replace('{c}', 'overlay_bright_3857').replace('{f}', 'png'), { maxZoom: 18, maxNativeZoom: 15, attribution: '&copy; OpenStreetMap' })
+          L.tileLayer(esri.replace('{s}', 'World_Imagery'), { maxZoom: 19, maxNativeZoom: 17,
+            attribution: 'Imagens &copy; Esri, Vantor, Airbus e colaboradores' }),
+          L.tileLayer(esri.replace('{s}', 'Reference/World_Transportation'), { maxZoom: 19, maxNativeZoom: 17 }),
+          L.tileLayer(esri.replace('{s}', 'Reference/World_Boundaries_and_Places'), { maxZoom: 19, maxNativeZoom: 17 })
         ]).addTo(P.mapa);
         const mapa = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' });
         L.control.layers({ 'Satélite': satelite, 'Mapa': mapa }, null, { position: 'topright', collapsed: false }).addTo(P.mapa);
@@ -1750,7 +1755,19 @@
       if (!P.ponto) return;
       const alt = pNum(pEl('pAlt').value);
       pEl('pInfo').innerHTML = `<b>Ponto:</b> ${pCoord(P.ponto.lat, P.ponto.lon)}` + (alt != null ? ` · <b>${Math.round(alt)} m</b>` : '') +
-        (P.ponto.perto ? `<br>A ${pFmt(P.ponto.dist, 0)} km da sede de ${P.ponto.perto}` : '') + (extra ? `<br><i>${extra}</i>` : '');
+        (P.ponto.perto ? `<br>A ${pFmt(P.ponto.dist, 0)} km da sede de ${P.ponto.perto}` : '') +
+        (P.ponto.imagem ? `<br>Imagem de satélite: ${P.ponto.imagem}` : '') + (extra ? `<br><i>${extra}</i>` : '');
+    }
+    async function pDataImagem(a, o) {          // data e resolução da foto de satélite (Esri) naquele ponto
+      try {
+        const u = 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/identify?geometryType=esriGeometryPoint&sr=4326&layers=top&tolerance=1&imageDisplay=400,400,96&returnGeometry=false&f=json'
+          + `&geometry=${o},${a}&mapExtent=${o - 0.1},${a - 0.1},${o + 0.1},${a + 0.1}`;
+        const r = await (await fetch(u)).json();
+        const at = (r.results || []).map(x => x.attributes || {}).find(x => x['DATE (YYYYMMDD)']);
+        if (!at) return '';
+        const d = String(at['DATE (YYYYMMDD)']), res = pNum(at['RESOLUTION (M)']);
+        return `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}` + (res != null ? ` · ${pFmt(res, res < 1 ? 2 : 1)} m` : '') + (at.SOURCE ? ` (${at.SOURCE})` : '');
+      } catch (e) { return ''; }
     }
     async function pDefinir(a, o, origem, sugestao) {
       a = Number(a); o = Number(o);
@@ -1764,6 +1781,7 @@
         if (origem !== 'mapa') P.mapa.setView([a, o], Math.max(P.mapa.getZoom(), 11));
       }
       pInfo('buscando a altitude...');
+      pDataImagem(a, o).then(t => { if (id === P.seq && t) { P.ponto.imagem = t; pInfo(''); } });
       let alt = null; try { alt = await pAltitude(a, o); } catch (e) { console.error(e); }
       if (id !== P.seq) return;
       pEl('pAlt').value = alt != null ? Math.round(alt) : '';
