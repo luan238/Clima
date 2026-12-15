@@ -492,7 +492,7 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 14, padding: 14, font: { size: 20 } } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
           scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 14 } }, y: { grid: { color: '#e2e8f0' }, title: { display: true, text: 'mm acumulados', font: { size: 11, weight: 'bold' } } } }
         }
       });
@@ -842,7 +842,7 @@
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 10, font: { size: 13 } } },
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 14, padding: 14, font: { size: 20 } } },
             tooltip: { callbacks: { label: function(context) { return context.dataset.label + ': ' + fmtNumTooltip(context.parsed.y) + ' mm'; } } },
             datalabels: { display: true }
           },
@@ -912,7 +912,7 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 14, padding: 14, font: { size: 20 } } }, tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks } },
           scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
         }
       });
@@ -978,7 +978,7 @@
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
           plugins: {
-            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } },
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 14, padding: 14, font: { size: 20 } } },
             tooltip: { callbacks: interacaoTooltipLinhas.tooltipCallbacks }
           },
           scales: {
@@ -1058,7 +1058,7 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } } },
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 14, padding: 14, font: { size: 20 } } } },
           scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
         }
       });
@@ -1146,7 +1146,7 @@
           options: {
             responsive: true, maintainAspectRatio: false,
             interaction: interacaoTooltipLinhas.interaction, hover: interacaoTooltipLinhas.hover,
-            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 13 } } } },
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 14, padding: 14, font: { size: 20 } } } },
             scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } }
           }
         });
